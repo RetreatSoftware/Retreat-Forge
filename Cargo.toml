@@ -1,0 +1,19 @@
+# Retreat-Forge: the builder that turns a module selection into a game project (library and command
+# line; no window yet). Details: docs/builder.md.
+
+[workspace]
+resolver = "3"
+members = ["crates/retreat_forge"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Same rule as every Retreat repository: no full debug info, no incremental caches.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.dev.package."*"]
+debug = false

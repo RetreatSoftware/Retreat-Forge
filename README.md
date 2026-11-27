@@ -14,3 +14,9 @@ If a combination of features is incompatible, Forge explains why instead of prod
 - [Retreat-Website](https://github.com/RetreatSoftware/Retreat-Website) — web platform
 - [Retreat-Modules](https://github.com/RetreatSoftware/Retreat-Modules) — pluggable gameplay systems
 - [Retreat-Engine-3D](https://github.com/RetreatSoftware/Retreat-Engine-3D) — 3D game engine
+
+## What works today
+
+A command line (no window yet) that makes the arena shooter with the modules you choose, as a
+project of its own: see [docs/builder.md](docs/builder.md). Retreat-Arena must be cloned next to
+this repository.

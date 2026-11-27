@@ -1,0 +1,41 @@
+# Short on purpose: nothing of a generated game is compiled here (the tests let Cargo read each
+# project's dependencies with its lock unchanged). Building and playing every selection is a local
+# check (docs/builder.md).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  builder:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Retreat-Forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Retreat-Forge
+      - name: The template, next to Forge as on a developer's machine
+        uses: actions/checkout@v4
+        with:
+          repository: RetreatSoftware/Retreat-Arena
+          path: Retreat-Arena
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Retreat-Forge
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - name: The command line creates the full and the smallest game
+        run: |
+          cargo run --locked -- options
+          cargo run --locked -- create "$RUNNER_TEMP/full_game"
+          cargo run --locked -- create "$RUNNER_TEMP/small_game" --set rockets=off --set items=none

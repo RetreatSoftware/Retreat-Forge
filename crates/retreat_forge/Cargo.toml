@@ -1,0 +1,23 @@
+[package]
+name = "retreat_forge"
+description = "Creates a standalone game project from a template and a module selection."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "forge"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+# Module manifests are read and selections are checked only through these two.
+retreat_manifest = { git = "https://github.com/RetreatSoftware/Retreat-Modules" }
+retreat_resolver = { git = "https://github.com/RetreatSoftware/Retreat-Modules" }
+semver = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
