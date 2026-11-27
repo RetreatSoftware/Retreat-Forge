@@ -62,6 +62,40 @@ pub fn build_invocations(folder: &Path, web: bool) -> Result<Vec<Invocation>, Fo
     Ok(steps)
 }
 
+/// The project's own packaging script (package plan P2): it builds the game for players into one
+/// folder that runs on another Windows PC. Forge only starts it, so a project packages the same way
+/// without Forge.
+pub const PACKAGE_SCRIPT: &str = "scripts/package.mjs";
+
+/// What to run to package the project's game into `out` (`None`: the script's own default, `dist`).
+/// `windows`: whether this is Windows; the package's server is a Windows program for now.
+pub fn package_invocation(
+    folder: &Path,
+    out: Option<&Path>,
+    windows: bool,
+) -> Result<Invocation, ForgeError> {
+    check_project(folder)?;
+    if !windows {
+        return Err(ForgeError::new(
+            "packaging makes a server for Windows and runs on Windows only for now",
+        ));
+    }
+    if !folder.join(PACKAGE_SCRIPT).is_file() {
+        return Err(ForgeError::new(format!(
+            "the project has no {PACKAGE_SCRIPT} (it was made before packaging existed, or the \
+             file was removed); create the game again with this Forge to package it"
+        )));
+    }
+    let mut arguments = vec![PACKAGE_SCRIPT.to_string()];
+    if let Some(out) = out {
+        arguments.extend(["--out".to_string(), out.display().to_string()]);
+    }
+    Ok(Invocation {
+        program: "node".to_string(),
+        arguments,
+    })
+}
+
 /// What to run for `mode`. `windows`: whether this is Windows, which the project's server scripts
 /// need.
 pub fn play_invocation(

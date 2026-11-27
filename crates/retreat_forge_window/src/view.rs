@@ -3,7 +3,7 @@
 
 use crate::model::{Model, Project};
 use crate::output::Progress;
-use crate::task::{PlayKind, Task, TaskKind, TaskStatus};
+use crate::task::{PlayKind, Task, TaskStatus};
 use retreat_forge::{ProjectName, Template, check_folder, select};
 use serde::Serialize;
 use std::path::Path;
@@ -77,6 +77,14 @@ pub struct PlayView {
     pub can_start: bool,
 }
 
+/// A finished package for players.
+#[derive(Debug, Clone, Serialize)]
+pub struct PackageView {
+    pub folder: String,
+    /// What players download, as the packaging script says it.
+    pub sizes: Option<String>,
+}
+
 /// The running or last build or game.
 #[derive(Debug, Clone, Serialize)]
 pub struct TaskView {
@@ -89,6 +97,8 @@ pub struct TaskView {
     /// Where browsers find the running server.
     pub addresses: Vec<String>,
     pub problem: Option<String>,
+    /// Set once a package is finished.
+    pub package: Option<PackageView>,
     pub log: Vec<String>,
 }
 
@@ -114,6 +124,9 @@ pub struct View {
     pub project: Option<ProjectView>,
     pub can_build: bool,
     pub play: Vec<PlayView>,
+    pub can_package: bool,
+    /// Beside the Package button: what it makes, or why it cannot here.
+    pub package_note: &'static str,
     /// What the stop button says, when there is something to stop.
     pub stop: Option<&'static str>,
     pub task: Option<TaskView>,
@@ -195,7 +208,25 @@ fn task_view(task: &Task) -> TaskView {
         progress: task.progress.clone(),
         addresses: task.addresses.clone(),
         problem: task.problem.clone(),
+        package: task
+            .packaged
+            .as_ref()
+            .filter(|_| task.status == TaskStatus::Succeeded)
+            .map(|packaged| PackageView {
+                folder: packaged.folder.clone(),
+                sizes: packaged.sizes.clone(),
+            }),
         log: task.log.iter().cloned().collect(),
+    }
+}
+
+/// What the Package button says beside it. The package's server is a Windows program for now.
+fn package_note(windows: bool) -> &'static str {
+    if windows {
+        "One folder to copy to the Windows PC that hosts the game: a smaller browser game and its \
+         server. Release builds; the first time takes about 30 minutes."
+    } else {
+        "Windows only for now."
     }
 }
 
@@ -288,17 +319,13 @@ pub(crate) fn view(model: &Model) -> View {
             .map(|project| project_view(template, project)),
         can_build: model.project.is_some() && !busy,
         play: play_views(model.project.is_some() && !busy, cfg!(windows)),
+        can_package: model.project.is_some() && !busy && cfg!(windows),
+        package_note: package_note(cfg!(windows)),
         stop: model
             .task
             .as_ref()
             .filter(|task| task.status == TaskStatus::Running)
-            .map(|task| {
-                if task.kind == TaskKind::Build {
-                    "Cancel"
-                } else {
-                    "Stop"
-                }
-            }),
+            .map(|task| if task.kind.builds() { "Cancel" } else { "Stop" }),
         task: model.task.as_ref().map(task_view),
     }
 }

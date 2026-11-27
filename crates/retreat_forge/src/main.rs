@@ -2,7 +2,7 @@
 
 use retreat_forge::{
     CreateRequest, ForgeError, Invocation, PlayMode, Template, build_invocations, create,
-    default_template_folder, play_invocation,
+    default_template_folder, package_invocation, play_invocation,
 };
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -21,6 +21,9 @@ const USAGE: &str = "Retreat Forge: make a game from a selection of modules.
       a server and two client windows on this computer (Windows)
   forge run <folder> --lan [--port <udp port>] [--web-port <tcp port>] [--lan-address <ip>]
       serve the browser game to the local network (Windows); Ctrl+C stops it
+  forge package <folder> [--out <folder>]
+      build the game for players into one folder (default: dist in the project) that runs on
+      another Windows PC: release builds, takes long; needs wasm-opt (Windows)
 
 The template is the Retreat-Arena folder: --template, else the RETREAT_TEMPLATE environment
 variable, else the folder next to Retreat-Forge.";
@@ -39,6 +42,8 @@ struct Arguments {
     port: Option<u16>,
     web_port: Option<u16>,
     lan_address: Option<String>,
+    /// `package --out`: where the package goes.
+    out: Option<PathBuf>,
     /// What follows `--`, for the game itself.
     game: Vec<String>,
 }
@@ -115,12 +120,16 @@ fn parse(mut words: impl Iterator<Item = String>) -> Result<Arguments, ForgeErro
                     .choices
                     .push((option.to_string(), choice.to_string()));
             }
+            "--out" => {
+                allowed(&["package"])?;
+                arguments.out = Some(value("--out")?.into());
+            }
             "--web" => {
                 allowed(&["build"])?;
                 arguments.web = true;
             }
             _ if !word.starts_with('-') && arguments.folder.is_none() => {
-                allowed(&["create", "build", "run"])?;
+                allowed(&["create", "build", "run", "package"])?;
                 arguments.folder = Some(word.into());
             }
             _ => {
@@ -251,6 +260,11 @@ fn run(arguments: Arguments) -> Result<(), ForgeError> {
         "run" => {
             let folder = folder()?;
             let invocation = play_invocation(&folder, &play_mode(&arguments)?, cfg!(windows))?;
+            run_invocation(&folder, &invocation)?;
+        }
+        "package" => {
+            let folder = folder()?;
+            let invocation = package_invocation(&folder, arguments.out.as_deref(), cfg!(windows))?;
             run_invocation(&folder, &invocation)?;
         }
         "" | "help" | "--help" | "-h" => println!("{USAGE}"),

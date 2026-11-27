@@ -27,6 +27,16 @@ cargo run -- run ..\..\my_game
 `run <folder> --local [--port n]` starts a server and two windows;
 `run <folder> --lan [--port n] [--web-port n] [--lan-address a]` serves browsers on the local network.
 
+```powershell
+cargo run -- package ..\..\my_game
+```
+
+`package <folder> [--out <folder>]` makes the game for players (package plan P2, `PACKAGE_PLAN.md`
+in the `Retreat` repository): one folder, `dist` in the project unless `--out` says otherwise, that
+runs on another Windows PC without Rust or Node. It only starts the project's own
+`scripts/package.mjs` (`package_invocation`), which lists missing tools (`wasm-opt` among them) with
+their install commands before building. Windows only.
+
 ## Decisions
 
 - **Template:** Retreat-Arena, taken from `--template`, else `RETREAT_TEMPLATE`, else the folder
@@ -61,6 +71,18 @@ node scripts/check_selections.mjs
 ```
 
 All selections share `target/selections/`. Name some to check only those.
+
+A change to packaging (here, in the template's `scripts/package.mjs` or the engine's web build or
+server) also needs the package check (Windows; two release builds, about 40 minutes the first time,
+in `target/package-check/`). It creates a game, packages it, copies the package to a folder with a
+space in its path, deletes the project, starts the copy's `start-server.bat` without Rust or Node on
+its PATH and has a headless browser join and walk; it asserts the contents, the sizes against
+budgets and the compressed serving. Open `target/snapshots/web/package_*.png`. Its builds take about
+5 GB: delete `target/package-check/` afterwards when `target/` passes 10 GB.
+
+```powershell
+node scripts/check_package.mjs
+```
 
 ## Known limits
 

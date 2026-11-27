@@ -160,6 +160,10 @@ impl Session {
                 let job = state.model.start_task(TaskKind::Play(kind))?;
                 self.spawn_task(&mut state, job);
             }
+            Command::GamePackage => {
+                let job = state.model.start_task(TaskKind::Package)?;
+                self.spawn_task(&mut state, job);
+            }
             Command::GameStop => {
                 if !state.model.busy() || state.model.creating {
                     return Err(ForgeError::new("no build or game is running"));
@@ -261,6 +265,8 @@ fn run_task(
     stop: &AtomicBool,
     command: &mut String,
 ) -> Result<Ending, ForgeError> {
+    // Packaging needs no check here: the project's own script lists what it lacks first, and
+    // `explain` passes that on.
     if job.kind == TaskKind::Play(PlayKind::Lan) {
         lan_tools::check(&job.folder)?;
     }

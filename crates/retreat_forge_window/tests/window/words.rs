@@ -2,7 +2,9 @@
 
 use retreat_forge_window::explain::explain;
 use retreat_forge_window::lan_tools::{Found, missing, pinned_bindgen};
-use retreat_forge_window::output::{cargo_progress, plain, served_address};
+use retreat_forge_window::output::{
+    cargo_progress, package_folder, package_sizes, plain, served_address,
+};
 
 #[test]
 fn progress_is_read_from_cargos_line() {
@@ -91,4 +93,36 @@ fn missing_browser_tools_come_with_their_commands() {
         ..ready
     };
     assert!(missing(&old, "0.2.130")[0].contains("is version 0.2.90"));
+}
+
+#[test]
+fn missing_packaging_tools_are_passed_on_with_their_commands() {
+    let log: Vec<String> = [
+        "package: packaging needs more tools. Run these in a terminal, then package again:",
+        "rustup target add x86_64-pc-windows-msvc",
+        "cargo install wasm-opt --locked",
+    ]
+    .iter()
+    .map(|line| line.to_string())
+    .collect();
+    let said = explain("node scripts/package.mjs", Some(1), &log);
+    assert!(said.starts_with("Packaging needs more tools."), "{said}");
+    assert!(said.contains("press Package again"), "{said}");
+    assert!(
+        said.ends_with("rustup target add x86_64-pc-windows-msvc\ncargo install wasm-opt --locked"),
+        "{said}"
+    );
+}
+
+#[test]
+fn the_package_folder_and_sizes_are_read() {
+    let folder = package_folder("package: folder: C:\\games\\my game\\dist");
+    assert_eq!(folder.as_deref(), Some("C:\\games\\my game\\dist"));
+    let sizes = package_sizes("package: done: players download 9.1 MB (30.2 MB unpacked)");
+    assert_eq!(
+        sizes.as_deref(),
+        Some("players download 9.1 MB (30.2 MB unpacked)")
+    );
+    assert_eq!(package_folder("package: 3 of 3: the folder"), None);
+    assert_eq!(package_sizes("package: folder: x"), None);
 }

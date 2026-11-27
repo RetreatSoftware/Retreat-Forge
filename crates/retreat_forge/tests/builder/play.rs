@@ -1,7 +1,8 @@
 //! How a project is started.
 
 use crate::Scratch;
-use retreat_forge::{PROJECT_FILE, PlayMode, play_invocation};
+use retreat_forge::{PACKAGE_SCRIPT, PROJECT_FILE, PlayMode, package_invocation, play_invocation};
+use std::path::Path;
 
 fn project() -> Scratch {
     let scratch = Scratch::fresh();
@@ -49,6 +50,36 @@ fn local_and_lan_start_the_projects_own_scripts() {
             "192.168.1.20"
         ]
     );
+}
+
+#[test]
+fn packaging_runs_the_projects_own_script() {
+    let project = project();
+    std::fs::create_dir_all(project.0.join("scripts")).unwrap();
+    std::fs::write(project.0.join(PACKAGE_SCRIPT), "").unwrap();
+    let default = package_invocation(&project.0, None, true).unwrap();
+    assert_eq!(default.program, "node");
+    assert_eq!(default.arguments, ["scripts/package.mjs"]);
+    let elsewhere = Path::new("D:\\for players");
+    let asked = package_invocation(&project.0, Some(elsewhere), true).unwrap();
+    assert_eq!(
+        asked.arguments,
+        ["scripts/package.mjs", "--out", "D:\\for players"]
+    );
+}
+
+#[test]
+fn what_cannot_be_packaged_is_explained() {
+    let project = project();
+    let error = package_invocation(&project.0, None, true).unwrap_err();
+    assert!(error.0.contains("create the game again"), "{error}");
+    std::fs::create_dir_all(project.0.join("scripts")).unwrap();
+    std::fs::write(project.0.join(PACKAGE_SCRIPT), "").unwrap();
+    let error = package_invocation(&project.0, None, false).unwrap_err();
+    assert!(error.0.contains("Windows only"), "{error}");
+    let empty = Scratch::fresh();
+    let error = package_invocation(&empty.0, None, true).unwrap_err();
+    assert!(error.0.contains("not a game made with Forge"), "{error}");
 }
 
 #[test]

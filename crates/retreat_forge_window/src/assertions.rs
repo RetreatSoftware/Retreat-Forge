@@ -57,6 +57,14 @@ pub(crate) fn check(command: &Command, view: &View) -> Result<(), ForgeError> {
                 .any(|play| play.id == "alone" && play.can_start == *can),
             format!("playing alone to be possible: {can}"),
         ),
+        Command::AssertCanPackage(can) => (view.can_package == *can, format!("can_package {can}")),
+        Command::AssertPackaged(folder) => (
+            view.task
+                .as_ref()
+                .and_then(|task| task.package.as_ref())
+                .is_some_and(|package| Path::new(&package.folder) == folder),
+            format!("a package in {}", folder.display()),
+        ),
         Command::AssertCanStop(can) => (view.stop.is_some() == *can, format!("can_stop {can}")),
         Command::AssertProject(title) => (
             view.project

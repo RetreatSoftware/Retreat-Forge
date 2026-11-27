@@ -1,0 +1,13 @@
+# Packaging a game for players (Windows): the project's own script runs, and the screen shows the
+# folder it made and what players download.
+project.open {work}/package_game
+assert.can_package true
+snapshot package_ready
+game.package
+wait.idle
+assert.task succeeded
+assert.packaged {work}/package_game/dist
+assert.task_hint start-server.bat
+assert.file {work}/package_game/dist/start-server.bat
+assert.can_package true
+snapshot packaged

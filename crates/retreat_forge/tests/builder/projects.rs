@@ -86,6 +86,13 @@ fn every_selection_has_only_its_modules_and_the_same_files_every_time() {
             guide.contains("--commands scripts/verify/match.cmds"),
             "{guide}"
         );
+        // Every game can be packaged; the package check's player needs a server, so it is not
+        // listed as a script that runs alone.
+        assert!(files.contains_key("scripts/package.mjs"));
+        assert!(files.contains_key("scripts/package_check/player.cmds"));
+        assert!(text(&files, "README.md").contains("node scripts/package.mjs"));
+        assert!(!guide.contains("package_check"), "{guide}");
+        assert!(text(&files, ".gitignore").contains("/dist"));
     }
 }
 

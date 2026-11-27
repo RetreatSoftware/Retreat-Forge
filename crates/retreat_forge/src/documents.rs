@@ -17,7 +17,12 @@ const MODULE_CONTROLS: &[(&str, &str)] = &[
 fn script_commands(files: &ProjectFiles) -> String {
     files
         .keys()
-        .filter(|path| path.ends_with(".cmds") && !path.contains("/network/"))
+        // Only verify scripts: others (the package check's player) need a server around them.
+        .filter(|path| {
+            path.starts_with("scripts/verify/")
+                && path.ends_with(".cmds")
+                && !path.contains("/network/")
+        })
         .map(|path| {
             let mode = if path.contains("/simulation/") {
                 " --no-render"
@@ -83,6 +88,18 @@ On the local network, in browsers (needs Node, `rustup target add wasm32-unknown
 ```powershell
 .\\play-lan.bat
 ```
+
+## Package for players
+
+One folder, `dist`, to copy to the Windows PC that hosts the game: a smaller browser game and its
+server, which need neither Rust nor Node there. Release builds, so the first time takes long; it
+also needs `cargo install wasm-opt --locked` and says what else is missing:
+
+```powershell
+node scripts/package.mjs
+```
+
+There, `start-server.bat` starts it; the folder's README says what players see.
 
 ## Controls
 
@@ -158,6 +175,8 @@ Optional modules in this game: {optional}.
 - `assets/`: models and sounds (`scripts/sounds/generate.mjs` makes the sounds).
 - `scripts/verify/`: command scripts that play the game and assert what happens; those with
   pictures write PNGs to `target/snapshots/`: open them.
+- `scripts/package.mjs`: the game for players in `dist/` (release builds of the browser game and
+  the server; `dist/` is not committed).
 
 ## Verify a change
 

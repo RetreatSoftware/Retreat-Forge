@@ -54,6 +54,11 @@ pub const COMMANDS: &[CommandSpec] = &[
     spec("game.build", "", "build the current game"),
     spec("game.play", "<alone|local|lan>", "start the current game"),
     spec(
+        "game.package",
+        "",
+        "build the current game for players into its dist folder (Windows)",
+    ),
+    spec(
         "game.stop",
         "",
         "cancel the build or stop the game, with all it started",
@@ -127,6 +132,16 @@ pub const COMMANDS: &[CommandSpec] = &[
         "playing alone can be started or not",
     ),
     spec(
+        "assert.can_package",
+        "<true|false>",
+        "Package can be pressed or not",
+    ),
+    spec(
+        "assert.packaged",
+        "<folder>",
+        "the last package went into this folder",
+    ),
+    spec(
         "assert.can_stop",
         "<true|false>",
         "Cancel or Stop can be pressed or not",
@@ -170,6 +185,7 @@ pub enum Command {
     ProjectOpenBrowse,
     GameBuild,
     GamePlay(PlayKind),
+    GamePackage,
     GameStop,
     WaitIdle,
     WaitLog(String),
@@ -191,6 +207,8 @@ pub enum Command {
     AssertTaskProblem(String),
     AssertCanBuild(bool),
     AssertCanPlay(bool),
+    AssertCanPackage(bool),
+    AssertPackaged(PathBuf),
     AssertCanStop(bool),
     AssertStill(PathBuf),
     AssertProject(String),
@@ -253,6 +271,7 @@ pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
             .find(|kind| kind.id() == rest || (rest == "true" && *kind == PlayKind::Alone))
             .map(Command::GamePlay)
             .ok_or_else(usage),
+        "game.package" => none(Command::GamePackage),
         "game.stop" => none(Command::GameStop),
         "wait.idle" => none(Command::WaitIdle),
         "wait.log" => one().map(Command::WaitLog),
@@ -280,6 +299,8 @@ pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
         "assert.task_problem" => one().map(Command::AssertTaskProblem),
         "assert.can_build" => flag().map(Command::AssertCanBuild),
         "assert.can_play" => flag().map(Command::AssertCanPlay),
+        "assert.can_package" => flag().map(Command::AssertCanPackage),
+        "assert.packaged" => one().map(|folder| Command::AssertPackaged(folder.into())),
         "assert.can_stop" => flag().map(Command::AssertCanStop),
         "assert.still" => one().map(|path| Command::AssertStill(path.into())),
         "assert.project" => one().map(Command::AssertProject),

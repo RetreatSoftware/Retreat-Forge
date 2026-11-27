@@ -1,4 +1,4 @@
-// Draws the "Build and play" part of a `View`. Decides nothing.
+// Draws the "Build, play and package" part of a `View`. Decides nothing.
 
 import { element, list, say } from "./dom.js";
 import type { PlayWay, Task, View } from "./view.js";
@@ -62,6 +62,9 @@ function renderTask(task: Task, stop: string | null): void {
 
   list("addresses", task.addresses);
   element("certificate").hidden = task.addresses.length === 0;
+  element("package-result").hidden = task.package === null;
+  say("package-folder", task.package?.folder ?? null);
+  say("package-sizes", task.package?.sizes ?? null);
   say("task-problem", task.problem);
   renderLog(task.log);
 }
@@ -77,6 +80,8 @@ export function renderPlay(view: View): void {
   list("project-choices", project?.choices ?? []);
   element<HTMLButtonElement>("build").disabled = !view.can_build;
   renderWays(view.play);
+  element<HTMLButtonElement>("package").disabled = !view.can_package;
+  say("package-note", view.package_note);
   element("task").hidden = view.task === null;
   if (view.task) renderTask(view.task, view.stop);
   // A game that was just created or opened is brought into view with its buttons, and so is a

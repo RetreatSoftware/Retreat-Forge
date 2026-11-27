@@ -1,7 +1,7 @@
 # The window
 
 The desktop window on top of the builder: choose the options, folder and name and create the game,
-or open one made before; build it, play it, stop it. Plan: `FORGE_UI_PLAN.md` in the `Retreat`
+or open one made before; build it, play it, stop it, package it for players. Plan: `FORGE_UI_PLAN.md` in the `Retreat`
 repository. Not here: an installer, a bundled toolchain, editing an existing game's modules.
 
 ## Start it (PowerShell, from the repository root)
@@ -53,6 +53,12 @@ choices and fields carry the line they send (`data-command`, `data-input`); in t
 - **Progress** is Cargo's own progress line, asked for with `CARGO_TERM_PROGRESS_WHEN`.
 - **Network play** is refused with the commands to run when Node, the browser target or the
   `wasm-bindgen` version of the game's `Cargo.lock` is missing. Forge installs nothing.
+- **Package for players** (`game.package`, Windows only) runs the game's own `scripts/package.mjs`
+  into its `dist` folder and then shows that folder, what players download and what to do with it,
+  read from the script's `package: folder:` and `package: done:` lines. Missing tools are not
+  checked by the window: the script lists them first with their commands and the window passes
+  that list on (`explain.rs`), so the template is the one place that knows what packaging needs.
+  Cancel ends it like a build.
 
 ## Check a change
 

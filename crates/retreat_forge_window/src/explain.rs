@@ -53,6 +53,27 @@ const CAUSES: &[Cause] = &[
     },
 ];
 
+/// The first line of what the project's packaging script prints when tools are missing; the
+/// commands that add them follow, one per line. The script is the one place that knows what
+/// packaging needs.
+const PACKAGE_TOOLS_SIGN: &str = "package: packaging needs more tools.";
+
+/// Missing packaging tools with their commands, when the log says so.
+fn missing_package_tools(log: &[String]) -> Option<String> {
+    let start = log
+        .iter()
+        .position(|line| line.starts_with(PACKAGE_TOOLS_SIGN))?;
+    let commands: Vec<&str> = log[start + 1..]
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty())
+        .collect();
+    Some(format!(
+        "Packaging needs more tools. Run these in a terminal, then press Package again:\n{}",
+        commands.join("\n")
+    ))
+}
+
 /// Compiler errors: `error[E0308]: ...` and the summary Cargo ends with.
 const COMPILE_SIGNS: &[&str] = &["error[E", "error: could not compile"];
 
@@ -61,6 +82,9 @@ pub fn explain(command: &str, code: Option<i32>, log: &[String]) -> String {
         log.iter()
             .any(|line| signs.iter().any(|sign| line.contains(sign)))
     };
+    if let Some(tools) = missing_package_tools(log) {
+        return tools;
+    }
     if let Some(cause) = CAUSES.iter().find(|cause| has(cause.signs)) {
         return cause.advice.to_string();
     }

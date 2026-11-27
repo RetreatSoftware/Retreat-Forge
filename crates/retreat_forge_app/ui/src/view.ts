@@ -28,6 +28,8 @@ export interface Task {
   progress: { done: number; total: number; what: string } | null;
   addresses: string[];
   problem: string | null;
+  /** Set once a package for players is finished. */
+  package: { folder: string; sizes: string | null } | null;
   log: string[];
 }
 
@@ -53,6 +55,9 @@ export interface View {
   project: { folder: string; title: string; choices: string[] } | null;
   can_build: boolean;
   play: PlayWay[];
+  can_package: boolean;
+  /** Beside the Package button: what it makes, or why it cannot here. */
+  package_note: string;
   /** What the stop button says; null: nothing to stop. */
   stop: string | null;
   task: Task | null;

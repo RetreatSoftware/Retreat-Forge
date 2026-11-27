@@ -66,7 +66,7 @@
       </div>
 
       <section id="play" class="card" hidden>
-        <h2>4. Build and play</h2>
+        <h2>4. Build, play and package</h2>
         <p id="project-title" class="title"></p>
         <p id="project-folder" class="path"></p>
         <ul id="project-choices" class="hint"></ul>
@@ -75,6 +75,10 @@
           <p class="hint">Optional: every way of playing builds first. The first build takes about 10 minutes.</p>
         </div>
         <div id="play-ways"></div>
+        <div class="actions">
+          <button id="package" type="button" data-command="game.package">Package for players</button>
+          <p id="package-note" class="hint"></p>
+        </div>
         <div id="task" class="task" hidden>
           <div class="row spread">
             <p id="task-message" role="status"></p>
@@ -85,6 +89,10 @@
           <p id="progress-text" class="hint" hidden></p>
           <ul id="addresses"></ul>
           <p id="certificate" class="hint" hidden>The browser warns about the certificate, which the server made itself: choose Advanced, then Proceed. Allow the app on private networks if Windows asks.</p>
+          <div id="package-result" class="success" hidden>
+            <p class="path" id="package-folder"></p>
+            <p id="package-sizes" class="hint" hidden></p>
+          </div>
           <p id="task-problem" class="problem" role="alert" hidden></p>
           <pre id="log" aria-label="Log" tabindex="0" hidden></pre>
         </div>

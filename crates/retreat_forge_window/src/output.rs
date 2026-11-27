@@ -46,6 +46,18 @@ pub fn ends_building(line: &str) -> bool {
     line.trim_start().starts_with("Finished `")
 }
 
+/// The folder the project's packaging script made: `package: folder: <path>`.
+pub fn package_folder(line: &str) -> Option<String> {
+    let folder = line.strip_prefix("package: folder: ")?.trim();
+    (!folder.is_empty()).then(|| folder.to_string())
+}
+
+/// What the packaging script says of the sizes once it is done: `package: done: <sizes>`.
+pub fn package_sizes(line: &str) -> Option<String> {
+    let sizes = line.strip_prefix("package: done: ")?.trim();
+    (!sizes.is_empty()).then(|| sizes.to_string())
+}
+
 /// An address the game's server prints for browsers.
 pub fn served_address(line: &str) -> Option<String> {
     let (_, rest) = line.split_once("retreat-web: ")?;

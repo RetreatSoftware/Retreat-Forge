@@ -11,7 +11,9 @@ The root `../CLAUDE.md` also applies here. This file may narrow its scope (see "
 Early stage. The only code is the command-line builder (`crates/retreat_forge`, docs in `docs/builder.md`),
 requested by the user on 2026-11-27 for roadmap step 3. The window (Tauri; select, build, play) was
 requested the same day for roadmap step 4: plan in `FORGE_UI_PLAN.md` of the `Retreat` repository. No
-installer or bundled toolchain yet. Do not implement anything beyond what is explicitly requested.
+installer or bundled toolchain yet. Packaging a game for players (`forge package`, the window's
+Package button, `scripts/check_package.mjs`) was requested on 2026-11-27: plan in `PACKAGE_PLAN.md`
+of the `Retreat` repository. Do not implement anything beyond what is explicitly requested.
 
 ## Ecosystem context
 

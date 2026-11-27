@@ -7,7 +7,7 @@
 //!
 //! Steps: [`Template::load`] -> [`select`] -> [`load_catalog`] and [`check_modules`] ->
 //! [`project_files`] -> [`write_project`]. [`create`] runs them in that order. A created project is
-//! started as [`play_invocation`] says.
+//! started as [`play_invocation`] says and packaged for players as [`package_invocation`] says.
 
 mod catalog;
 mod documents;
@@ -25,7 +25,10 @@ pub use catalog::{Catalog, check_modules, load_catalog};
 pub use error::ForgeError;
 pub use lockfile::rewrite_lock;
 pub use name::ProjectName;
-pub use play::{Invocation, PlayMode, build_invocations, check_project, play_invocation};
+pub use play::{
+    Invocation, PACKAGE_SCRIPT, PlayMode, build_invocations, check_project, package_invocation,
+    play_invocation,
+};
 pub use project::{
     PROJECT_FILE, ProjectFiles, ProjectInfo, check_folder, project_files, read_project,
     write_project,

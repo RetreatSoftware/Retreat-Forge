@@ -1,9 +1,13 @@
 //! A build or a game of the current project: what it runs and how it is going.
 
 use crate::explain::explain;
-use crate::output::{Progress, cargo_progress, ends_building, plain, served_address};
+use crate::output::{
+    Progress, cargo_progress, ends_building, package_folder, package_sizes, plain, served_address,
+};
 use crate::process::Ending;
-use retreat_forge::{ForgeError, Invocation, PlayMode, build_invocations, play_invocation};
+use retreat_forge::{
+    ForgeError, Invocation, PlayMode, build_invocations, package_invocation, play_invocation,
+};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
@@ -64,6 +68,23 @@ impl PlayKind {
 pub enum TaskKind {
     Build,
     Play(PlayKind),
+    /// The game for players, into the project's `dist` folder (package plan P3).
+    Package,
+}
+
+impl TaskKind {
+    /// It builds and ends by itself (no game runs): Cancel, not Stop.
+    pub(crate) fn builds(self) -> bool {
+        matches!(self, Self::Build | Self::Package)
+    }
+}
+
+/// What a finished package is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Packaged {
+    pub folder: String,
+    /// As the packaging script says them.
+    pub sizes: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -88,6 +109,7 @@ impl TaskJob {
     pub fn new(kind: TaskKind, folder: PathBuf) -> Result<Self, ForgeError> {
         let steps = match kind {
             TaskKind::Build => build_invocations(&folder, false)?,
+            TaskKind::Package => vec![package_invocation(&folder, None, cfg!(windows))?],
             TaskKind::Play(play) => {
                 vec![play_invocation(&folder, &play.mode(), cfg!(windows))?]
             }
@@ -111,6 +133,8 @@ pub(crate) struct Task {
     pub log: VecDeque<String>,
     pub problem: Option<String>,
     pub addresses: Vec<String>,
+    /// Set by the packaging script's last lines.
+    pub packaged: Option<Packaged>,
 }
 
 impl Task {
@@ -123,6 +147,7 @@ impl Task {
             log: VecDeque::new(),
             problem: None,
             addresses: Vec::new(),
+            packaged: None,
         }
     }
 
@@ -142,6 +167,15 @@ impl Task {
             // Network play compiles more than once; its server prints addresses when it serves.
             self.up = self.kind != TaskKind::Play(PlayKind::Lan);
         }
+        if let Some(folder) = package_folder(&line) {
+            self.packaged = Some(Packaged {
+                folder,
+                sizes: None,
+            });
+        }
+        if let (Some(sizes), Some(packaged)) = (package_sizes(&line), &mut self.packaged) {
+            packaged.sizes = Some(sizes);
+        }
         if let Some(address) = served_address(&line)
             && !self.addresses.contains(&address)
         {
@@ -158,8 +192,13 @@ impl Task {
     pub fn finish(&mut self, command: &str, result: Result<Ending, ForgeError>) {
         self.progress = None;
         self.addresses.clear();
+        if matches!(result, Ok(Ending::Exited(Some(0)))) {
+            self.status = TaskStatus::Succeeded;
+            return;
+        }
+        // A failed or stopped package left no finished folder.
+        self.packaged = None;
         match result {
-            Ok(Ending::Exited(Some(0))) => self.status = TaskStatus::Succeeded,
             Ok(Ending::Stopped) => self.status = TaskStatus::Stopped,
             Ok(Ending::Exited(code)) => {
                 self.status = TaskStatus::Failed;
@@ -176,6 +215,14 @@ impl Task {
     /// One sentence saying where the task stands.
     pub fn message(&self) -> &'static str {
         let build = self.kind == TaskKind::Build;
+        if self.kind == TaskKind::Package {
+            return match self.status {
+                TaskStatus::Running => "Packaging the game for players…",
+                TaskStatus::Succeeded => "The game was packaged.",
+                TaskStatus::Failed => "Packaging failed.",
+                TaskStatus::Stopped => "Packaging was cancelled.",
+            };
+        }
         match self.status {
             TaskStatus::Running if build => "Building the game…",
             TaskStatus::Running if !self.up => "Getting the game ready…",
@@ -216,6 +263,14 @@ impl Task {
                 Some("Open an address below in Chrome or Edge. Press Stop to end the server.")
             }
             (TaskStatus::Succeeded, TaskKind::Build) => Some("Now choose a way to play above."),
+            (TaskStatus::Running, TaskKind::Package) => Some(
+                "Release builds of the browser game and of the server: the first time takes \
+                 about 30 minutes.",
+            ),
+            (TaskStatus::Succeeded, TaskKind::Package) => Some(
+                "Copy this folder to the Windows PC that hosts the game and run start-server.bat \
+                 there. Players open the address it prints in Chrome or Edge; its README says more.",
+            ),
             _ => None,
         }
     }

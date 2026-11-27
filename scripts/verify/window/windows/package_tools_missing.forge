@@ -1,0 +1,9 @@
+# Without the tools packaging needs, the window passes on the commands the project's own script
+# lists, and no package is shown.
+project.open {work}/package_tools_game
+game.package
+wait.idle
+assert.task failed
+assert.task_problem press Package again
+assert.task_problem cargo install wasm-opt --locked
+snapshot package_tools_missing
