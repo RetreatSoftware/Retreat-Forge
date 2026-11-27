@@ -5,9 +5,10 @@ use crate::documents;
 use crate::error::ForgeError;
 use crate::lockfile::rewrite_lock;
 use crate::name::ProjectName;
+use crate::play::check_project;
 use crate::selection::Selection;
 use crate::template::Template;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -265,6 +266,31 @@ fn template_commit(folder: &Path) -> Option<String> {
         .ok()
         .filter(|output| output.status.success())?;
     Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+/// What a project's own record says about it. Only what is shown to people.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ProjectInfo {
+    /// The package name the game was created with.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// The choice taken of each option when the game was created.
+    #[serde(default)]
+    pub options: BTreeMap<String, String>,
+}
+
+/// Reads the record of the project in `folder`; refuses a folder that holds none.
+pub fn read_project(folder: &Path) -> Result<ProjectInfo, ForgeError> {
+    check_project(folder)?;
+    let path = folder.join(PROJECT_FILE);
+    let damaged = |error: String| {
+        ForgeError::new(format!(
+            "cannot read {} ({error}); restore the file the game was created with",
+            path.display()
+        ))
+    };
+    let text = fs::read_to_string(&path).map_err(|error| damaged(error.to_string()))?;
+    serde_json::from_str(&text).map_err(|error| damaged(error.to_string()))
 }
 
 #[derive(Serialize)]

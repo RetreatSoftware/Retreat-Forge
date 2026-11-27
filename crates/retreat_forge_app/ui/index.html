@@ -24,6 +24,14 @@
 
       <div id="game">
         <section class="card">
+          <div class="actions open">
+            <button id="open" type="button" data-command="project.open_browse">Open a game…</button>
+            <p class="hint">Already made a game here? Open its folder to build and play it.</p>
+          </div>
+          <p id="open-problem" class="problem" role="alert" hidden></p>
+        </section>
+
+        <section class="card">
           <h2>1. What is in the game</h2>
           <div id="options"></div>
           <p id="options-problem" class="problem" role="alert" hidden></p>
@@ -31,12 +39,13 @@
 
         <section class="card">
           <h2>2. Where it goes</h2>
-          <label for="folder">Folder (new or empty)</label>
+          <label for="folder">Folder for the game (new or empty)</label>
           <div class="row">
             <input id="folder" type="text" spellcheck="false" autocomplete="off"
               placeholder="C:\Users\you\my_game" data-input="project.folder">
             <button type="button" data-command="project.browse" data-idle-only>Browse…</button>
           </div>
+          <p class="hint">Browse to an empty folder, or type the path of a new one.</p>
           <p id="folder-problem" class="problem" role="alert" hidden></p>
           <label for="name">Name of the game (optional: the folder's name)</label>
           <input id="name" type="text" spellcheck="false" autocomplete="off" data-input="project.name">
@@ -50,19 +59,20 @@
           <p id="busy" class="hint" role="status" hidden>Creating the game… The first time takes longer, because the building blocks are downloaded.</p>
           <p id="create-problem" class="problem" role="alert" hidden></p>
           <div id="created" class="success" role="status" hidden>
-            <p><strong>Your game was created.</strong></p>
-            <p id="created-folder" class="path"></p>
-            <ul id="created-choices"></ul>
+            <p><strong>Your game was created.</strong> Next: play it below.</p>
           </div>
+          <p id="create-hint" class="hint" hidden></p>
         </section>
       </div>
 
       <section id="play" class="card" hidden>
         <h2>4. Build and play</h2>
-        <p id="project" class="path"></p>
+        <p id="project-title" class="title"></p>
+        <p id="project-folder" class="path"></p>
+        <ul id="project-choices" class="hint"></ul>
         <div class="actions">
           <button id="build" type="button" data-command="game.build">Build</button>
-          <p class="hint">Makes the game ready to play. The first build takes many minutes.</p>
+          <p class="hint">Optional: every way of playing builds first. The first build takes about 10 minutes.</p>
         </div>
         <div id="play-ways"></div>
         <div id="task" class="task" hidden>
@@ -70,6 +80,7 @@
             <p id="task-message" role="status"></p>
             <button id="stop" type="button" data-command="game.stop" hidden></button>
           </div>
+          <p id="task-hint" class="hint" hidden></p>
           <progress id="progress" hidden></progress>
           <p id="progress-text" class="hint" hidden></p>
           <ul id="addresses"></ul>

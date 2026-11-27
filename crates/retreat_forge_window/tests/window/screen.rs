@@ -46,7 +46,14 @@ fn a_refused_command_changes_nothing_and_says_why() {
     assert!(error.contains("not a choice of `items`"), "{error}");
     assert_eq!(session.dispatch("assert.choice items loot").error, None);
     assert!(session.dispatch("nonsense").error.is_some());
-    assert!(session.dispatch("project.browse").pick_folder);
+    assert_eq!(
+        session.dispatch("project.browse").pick_folder,
+        Some("project.folder")
+    );
+    assert_eq!(
+        session.dispatch("project.open_browse").pick_folder,
+        Some("project.open")
+    );
 }
 
 #[test]
@@ -62,6 +69,7 @@ fn a_failed_creation_says_why_and_may_be_tried_again() {
     // The folder fills up between the check and the creation.
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("mine.txt"), "mine").unwrap();
+    assert_eq!(session.dispatch("project.open_browse").pick_folder, None);
     session.dispatch("job.release");
     let view = session.dispatch("wait.idle").view;
     let problem = view.problems.create.expect("a reason");

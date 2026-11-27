@@ -1,7 +1,7 @@
 //! What the screen shows, worked out from the model. The UI draws exactly this and decides nothing:
 //! which options exist, what is wrong where, and which buttons can be pressed.
 
-use crate::model::{Created, Model};
+use crate::model::{Model, Project};
 use crate::output::Progress;
 use crate::task::{PlayKind, Task, TaskKind, TaskStatus};
 use retreat_forge::{ProjectName, Template, check_folder, select};
@@ -31,6 +31,8 @@ pub struct Problems {
     pub name: Option<String>,
     /// Why the last creation failed.
     pub create: Option<String>,
+    /// Why the last game could not be opened.
+    pub open: Option<String>,
 }
 
 impl Problems {
@@ -51,15 +53,18 @@ impl Problems {
             "folder" => Some(&self.folder),
             "name" => Some(&self.name),
             "create" => Some(&self.create),
+            "open" => Some(&self.open),
             _ => None,
         }
     }
 }
 
+/// The current game.
 #[derive(Debug, Clone, Serialize)]
-pub struct CreatedView {
+pub struct ProjectView {
     pub folder: String,
-    /// The titles of the choices the game was made with.
+    pub title: String,
+    /// The titles of the choices it was created with, as far as the template still knows them.
     pub choices: Vec<String>,
 }
 
@@ -77,6 +82,8 @@ pub struct PlayView {
 pub struct TaskView {
     pub status: TaskStatus,
     pub message: &'static str,
+    /// What to do or expect next.
+    pub hint: Option<&'static str>,
     /// Set while compiling.
     pub progress: Option<Progress>,
     /// Where browsers find the running server.
@@ -94,11 +101,17 @@ pub struct View {
     pub game_name: Option<String>,
     pub problems: Problems,
     pub can_create: bool,
-    /// A job is running; the fields cannot be changed.
+    /// Why Create cannot be pressed, when no field says so itself.
+    pub create_hint: Option<&'static str>,
+    /// Something is running.
     pub busy: bool,
-    pub created: Option<CreatedView>,
-    /// The folder of the game that Build and Play act on.
-    pub project: Option<String>,
+    /// A game is being created: its options, folder and name cannot be changed.
+    pub creating: bool,
+    /// The folder of the game just created.
+    pub created: Option<String>,
+    pub can_open: bool,
+    /// The game that Build and Play act on.
+    pub project: Option<ProjectView>,
     pub can_build: bool,
     pub play: Vec<PlayView>,
     /// What the stop button says, when there is something to stop.
@@ -131,15 +144,46 @@ fn options(template: &Template, choices: &[(String, String)]) -> Vec<OptionView>
         .collect()
 }
 
-fn created(template: &Template, made: &Created) -> CreatedView {
-    CreatedView {
-        folder: made.folder.clone(),
-        choices: options(template, &made.choices)
-            .into_iter()
-            .flat_map(|option| option.choices)
-            .filter(|choice| choice.selected)
-            .map(|choice| choice.title)
-            .collect(),
+/// The titles of the choices in `taken`, in the template's order.
+fn choice_titles(template: &Template, taken: &[(String, String)]) -> Vec<String> {
+    options(template, taken)
+        .into_iter()
+        .flat_map(|option| option.choices)
+        .filter(|choice| choice.selected)
+        .map(|choice| choice.title)
+        .collect()
+}
+
+fn project_view(template: Option<&Template>, project: &Project) -> ProjectView {
+    let taken: Vec<(String, String)> = project.info.options.clone().into_iter().collect();
+    // The name it was created with; else what its folder would give; else the folder itself.
+    let title = ProjectName::for_project(project.info.name.as_deref(), &project.folder)
+        .map_or_else(
+            |_| {
+                let name = project.folder.file_name().unwrap_or_default();
+                name.to_string_lossy().into_owned()
+            },
+            |name| name.title,
+        );
+    ProjectView {
+        folder: project.folder.display().to_string(),
+        title,
+        choices: template.map_or_else(Vec::new, |template| choice_titles(template, &taken)),
+    }
+}
+
+/// Why Create cannot be pressed although nothing is marked as wrong.
+fn create_hint(model: &Model, has_folder: bool, taken: bool) -> Option<&'static str> {
+    if model.creating {
+        None
+    } else if model.busy() {
+        Some("To create another game, wait until the build or game ends, or stop it.")
+    } else if taken {
+        Some("To create another game, choose another folder.")
+    } else if !has_folder {
+        Some("First choose a folder for the game.")
+    } else {
+        None
     }
 }
 
@@ -147,6 +191,7 @@ fn task_view(task: &Task) -> TaskView {
     TaskView {
         status: task.status,
         message: task.message(),
+        hint: task.hint(),
         progress: task.progress.clone(),
         addresses: task.addresses.clone(),
         problem: task.problem.clone(),
@@ -178,6 +223,7 @@ pub(crate) fn view(model: &Model) -> View {
     let busy = model.busy();
     let mut problems = Problems {
         create: model.create_problem.clone(),
+        open: model.open_problem.clone(),
         ..Default::default()
     };
     let template = model.template.as_ref().ok();
@@ -189,15 +235,19 @@ pub(crate) fn view(model: &Model) -> View {
             .err()
             .map(|error| error.0);
     }
-    let created = template
-        .zip(model.created.as_ref())
-        .map(|(template, made)| created(template, made));
+    let created = model.created.as_ref().map(|made| made.folder.clone());
 
     let folder = Path::new(model.folder.trim());
     let has_folder = !model.folder.trim().is_empty();
-    // The folder of the game just created is full, and that is no problem. While a job runs the
-    // folder is being written, so it is not looked at.
-    if has_folder && created.is_none() {
+    // The typed folder may be the one of the current game, created or opened: it is full, and that
+    // is no problem.
+    let taken = has_folder
+        && model
+            .project
+            .as_ref()
+            .is_some_and(|project| project.folder == folder);
+    // While a job runs the folder is being written, so it is not looked at.
+    if has_folder && !taken {
         if !folder.is_absolute() {
             problems.folder =
                 Some("write the folder's full path, starting at the drive or the root".to_string());
@@ -211,15 +261,15 @@ pub(crate) fn view(model: &Model) -> View {
     let mut game_name = None;
     if asked.is_some() || has_folder {
         match ProjectName::for_project(asked, folder) {
-            Ok(name) => game_name = Some(name.title),
+            // Said only of a game still to be created.
+            Ok(name) => game_name = (!taken).then_some(name.title),
             Err(error) => problems.name = Some(error.0),
         }
     }
-    let can_create = template.is_some()
-        && has_folder
-        && !busy
-        && created.is_none()
-        && problems.blocking().is_empty();
+    let hint = create_hint(model, has_folder, taken);
+    let problems_are_clear = problems.blocking().is_empty();
+    let can_create =
+        template.is_some() && !busy && hint.is_none() && problems.blocking().is_empty();
     View {
         options: template.map_or_else(Vec::new, |template| options(template, &model.choices)),
         folder: model.folder.clone(),
@@ -227,12 +277,15 @@ pub(crate) fn view(model: &Model) -> View {
         game_name,
         problems,
         can_create,
+        create_hint: hint.filter(|_| problems_are_clear),
         busy,
+        creating: model.creating,
         created,
+        can_open: !busy,
         project: model
             .project
             .as_ref()
-            .map(|folder| folder.display().to_string()),
+            .map(|project| project_view(template, project)),
         can_build: model.project.is_some() && !busy,
         play: play_views(model.project.is_some() && !busy, cfg!(windows)),
         stop: model

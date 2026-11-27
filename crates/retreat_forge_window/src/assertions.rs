@@ -19,7 +19,7 @@ pub(crate) fn check(command: &Command, view: &View) -> Result<(), ForgeError> {
         Command::AssertCreated(folder) => (
             view.created
                 .as_ref()
-                .is_some_and(|made| Path::new(&made.folder) == folder),
+                .is_some_and(|made| Path::new(made) == folder),
             format!("the game in {} to be created", folder.display()),
         ),
         Command::AssertFile(path) => (path.is_file(), format!("the file {}", path.display())),
@@ -58,6 +58,23 @@ pub(crate) fn check(command: &Command, view: &View) -> Result<(), ForgeError> {
             format!("playing alone to be possible: {can}"),
         ),
         Command::AssertCanStop(can) => (view.stop.is_some() == *can, format!("can_stop {can}")),
+        Command::AssertProject(title) => (
+            view.project
+                .as_ref()
+                .is_some_and(|project| project.title == *title),
+            format!("the current game to be `{title}`"),
+        ),
+        Command::AssertCreateHint(text) => (
+            view.create_hint.is_some_and(|hint| hint.contains(text)),
+            format!("Create to say `{text}`"),
+        ),
+        Command::AssertTaskHint(text) => (
+            view.task
+                .as_ref()
+                .and_then(|task| task.hint)
+                .is_some_and(|hint| hint.contains(text)),
+            format!("the build or game to say `{text}`"),
+        ),
         _ => return Ok(()),
     };
     if holds {
@@ -72,7 +89,7 @@ pub(crate) fn check(command: &Command, view: &View) -> Result<(), ForgeError> {
 fn problem<'a>(view: &'a View, field: &str) -> Result<&'a Option<String>, ForgeError> {
     view.problems.field(field).ok_or_else(|| {
         ForgeError::new(format!(
-            "there is no field `{field}`; use template, options, folder, name or create"
+            "there is no field `{field}`; use template, options, folder, name, create or open"
         ))
     })
 }

@@ -23,6 +23,8 @@ export interface PlayWay {
 export interface Task {
   status: "running" | "succeeded" | "failed" | "stopped";
   message: string;
+  /** What to do or expect next. */
+  hint: string | null;
   progress: { done: number; total: number; what: string } | null;
   addresses: string[];
   problem: string | null;
@@ -40,11 +42,15 @@ export interface View {
     folder: string | null;
     name: string | null;
     create: string | null;
+    open: string | null;
   };
   can_create: boolean;
+  create_hint: string | null;
   busy: boolean;
-  created: { folder: string; choices: string[] } | null;
-  project: string | null;
+  creating: boolean;
+  created: string | null;
+  can_open: boolean;
+  project: { folder: string; title: string; choices: string[] } | null;
   can_build: boolean;
   play: PlayWay[];
   /** What the stop button says; null: nothing to stop. */
@@ -55,5 +61,5 @@ export interface View {
 export interface Response {
   view: View;
   error: string | null;
-  pick_folder: boolean;
+  pick_folder: string | null;
 }

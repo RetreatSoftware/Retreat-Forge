@@ -7,6 +7,11 @@ wait.progress
 assert.task running
 assert.busy true
 assert.can_stop true
+assert.task_hint first build takes
+# The choices are not part of the build: they can be changed, but nothing else starts.
+option.set rockets off
+assert.choice rockets off
+assert.create_hint wait until the build or game ends
 snapshot building
 game.stop
 wait.idle

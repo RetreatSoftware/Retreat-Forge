@@ -12,6 +12,7 @@ job.release
 wait.idle
 assert.busy false
 assert.created {work}/small game
+assert.project Small Game
 assert.file {work}/small game/retreat-project.json
 assert.file {work}/small game/Cargo.toml
 assert.no_problem folder

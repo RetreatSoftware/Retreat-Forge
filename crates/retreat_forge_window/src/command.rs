@@ -46,6 +46,11 @@ pub const COMMANDS: &[CommandSpec] = &[
         "<folder>",
         "take an existing Forge game as the current one",
     ),
+    spec(
+        "project.open_browse",
+        "",
+        "ask for an existing game's folder and open it",
+    ),
     spec("game.build", "", "build the current game"),
     spec("game.play", "<alone|local|lan>", "start the current game"),
     spec(
@@ -131,6 +136,17 @@ pub const COMMANDS: &[CommandSpec] = &[
         "<file>",
         "this file exists and nothing writes to it any more",
     ),
+    spec("assert.project", "<title>", "this game is the current one"),
+    spec(
+        "assert.create_hint",
+        "<text>",
+        "beside Create it says why it cannot be pressed",
+    ),
+    spec(
+        "assert.task_hint",
+        "<text>",
+        "the build or game says what to do next with this text",
+    ),
 ];
 
 const fn spec(id: &'static str, arguments: &'static str, help: &'static str) -> CommandSpec {
@@ -151,6 +167,7 @@ pub enum Command {
     ProjectBrowse,
     ProjectCreate,
     ProjectOpen(String),
+    ProjectOpenBrowse,
     GameBuild,
     GamePlay(PlayKind),
     GameStop,
@@ -176,6 +193,9 @@ pub enum Command {
     AssertCanPlay(bool),
     AssertCanStop(bool),
     AssertStill(PathBuf),
+    AssertProject(String),
+    AssertCreateHint(String),
+    AssertTaskHint(String),
 }
 
 pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
@@ -225,6 +245,7 @@ pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
         "project.browse" => none(Command::ProjectBrowse),
         "project.create" => none(Command::ProjectCreate),
         "project.open" => one().map(Command::ProjectOpen),
+        "project.open_browse" => none(Command::ProjectOpenBrowse),
         "game.build" => none(Command::GameBuild),
         // `true` is the stand-in the registry test uses for any argument.
         "game.play" => PlayKind::ALL
@@ -261,6 +282,9 @@ pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
         "assert.can_play" => flag().map(Command::AssertCanPlay),
         "assert.can_stop" => flag().map(Command::AssertCanStop),
         "assert.still" => one().map(|path| Command::AssertStill(path.into())),
+        "assert.project" => one().map(Command::AssertProject),
+        "assert.create_hint" => one().map(Command::AssertCreateHint),
+        "assert.task_hint" => one().map(Command::AssertTaskHint),
         _ => Err(ForgeError::new(format!(
             "`{id}` is registered but nothing parses it; add it to parse_command"
         ))),

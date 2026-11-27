@@ -92,6 +92,10 @@ button {
 
 button.primary { background: var(--accent); border-color: var(--accent); color: #1a0d05; font-weight: 700; }
 button:disabled, input:disabled { opacity: 0.45; cursor: default; }
+/* While a game is created the choices cannot be changed, but what was taken stays plain. */
+input[type="radio"]:disabled:checked { opacity: 1; }
+.choice:has(input:disabled) { cursor: default; }
+.choice:has(input:disabled:not(:checked)) { opacity: 0.45; }
 
 .hint { color: var(--soft); margin: 0.4rem 0 0; }
 .problem { color: var(--bad); margin: 0.4rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -101,6 +105,10 @@ button:disabled, input:disabled { opacity: 0.45; cursor: default; }
 .success { border-left: 3px solid var(--good); margin-top: 0.75rem; padding-left: 0.75rem; }
 .success p, .success ul { margin: 0.25rem 0; }
 .path { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.open { margin-bottom: 0; }
+.title { font-size: 1.15rem; font-weight: 700; margin: 0 0 0.15rem; }
+#project-folder { margin: 0; }
+#project-choices { margin: 0.25rem 0 0.9rem; padding-left: 1.2rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin-bottom: 0.6rem; }
 .actions button { min-width: 15rem; }
 .actions .hint { flex: 1 1 14rem; margin: 0; }
@@ -121,3 +129,5 @@ pre {
   overflow-wrap: anywhere;
 }
 [hidden] { display: none !important; }
+
+#addresses li { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }

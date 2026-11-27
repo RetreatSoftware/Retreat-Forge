@@ -41,13 +41,13 @@ impl Invocation {
     }
 }
 
-/// Refuses a folder that is not a Forge project.
+/// Refuses a folder that holds no Forge project.
 pub fn check_project(folder: &Path) -> Result<(), ForgeError> {
     if folder.join(PROJECT_FILE).is_file() {
         return Ok(());
     }
     Err(ForgeError::new(format!(
-        "{} is not a Forge project (no {PROJECT_FILE}); make one with `forge create`",
+        "{} is not a game made with Forge (it has no {PROJECT_FILE}); choose the game's own folder",
         folder.display()
     )))
 }

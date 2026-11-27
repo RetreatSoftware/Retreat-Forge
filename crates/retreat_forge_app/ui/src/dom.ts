@@ -20,3 +20,14 @@ export function say(id: string, text: string | null): void {
   target.hidden = text === null;
   target.textContent = text ?? "";
 }
+
+/** Fills a list with one item per text. */
+export function list(id: string, texts: string[]): void {
+  element(id).replaceChildren(
+    ...texts.map((text) => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      return item;
+    }),
+  );
+}

@@ -4,7 +4,9 @@
 use crate::process::Ending;
 use crate::task::{Task, TaskJob, TaskKind, TaskStatus};
 use crate::view::view;
-use retreat_forge::{ForgeError, Template, check_project, default_template_folder, select};
+use retreat_forge::{
+    ForgeError, ProjectInfo, Template, default_template_folder, read_project, select,
+};
 use std::path::PathBuf;
 
 /// A game that was created.
@@ -12,7 +14,13 @@ use std::path::PathBuf;
 pub(crate) struct Created {
     /// As the user wrote it.
     pub folder: String,
-    pub choices: Vec<(String, String)>,
+}
+
+/// The game that Build and Play act on, with what its record says.
+#[derive(Debug, Clone)]
+pub(crate) struct Project {
+    pub folder: PathBuf,
+    pub info: ProjectInfo,
 }
 
 /// What `create` needs, copied out so that it runs without holding the state.
@@ -36,8 +44,10 @@ pub(crate) struct Model {
     pub creating: bool,
     pub create_problem: Option<String>,
     pub created: Option<Created>,
-    /// The game that Build and Play act on: the last one created or opened.
-    pub project: Option<PathBuf>,
+    /// The last game created or opened.
+    pub project: Option<Project>,
+    /// Why the last game could not be opened.
+    pub open_problem: Option<String>,
     /// The running or last build or game of the project.
     pub task: Option<Task>,
 }
@@ -67,6 +77,7 @@ impl Model {
             create_problem: None,
             created: None,
             project: None,
+            open_problem: None,
             task: None,
         }
     }
@@ -80,7 +91,7 @@ impl Model {
                 .is_some_and(|task| task.status == TaskStatus::Running)
     }
 
-    fn idle(&self) -> Result<(), ForgeError> {
+    pub fn idle(&self) -> Result<(), ForgeError> {
         if self.creating {
             Err(ForgeError::new("wait until the game is created"))
         } else if self.busy() {
@@ -92,10 +103,12 @@ impl Model {
         }
     }
 
-    /// Refuses a change while a job is running (it works on a copy of these values), and forgets
-    /// why the last creation failed: it was about the values before the change.
+    /// Refuses a change to what is being created while it is (a build or a game does not use
+    /// these values), and forgets why the last creation failed: it was about the values before.
     fn editable(&mut self) -> Result<(), ForgeError> {
-        self.idle()?;
+        if self.creating {
+            return Err(ForgeError::new("wait until the game is created"));
+        }
         self.create_problem = None;
         Ok(())
     }
@@ -139,12 +152,17 @@ impl Model {
 
     /// Marks the window busy and returns the job to run.
     pub fn start_create(&mut self) -> Result<CreateJob, ForgeError> {
+        self.idle()?;
         self.editable()?;
+        self.open_problem = None;
         let shown = view(self);
         if !shown.can_create {
             let problems = shown.problems.blocking();
             return Err(ForgeError::new(if problems.is_empty() {
-                "the game cannot be created yet: choose a new or empty folder".to_string()
+                shown
+                    .create_hint
+                    .unwrap_or("the game cannot be created yet")
+                    .to_string()
             } else {
                 problems.join("\n")
             }));
@@ -165,26 +183,37 @@ impl Model {
         self.creating = false;
         match result {
             Ok(()) => {
-                self.project = Some(PathBuf::from(job.folder.trim()));
+                let folder = PathBuf::from(job.folder.trim());
+                // A record that cannot be read leaves the game usable; only its title is missed.
+                let info = read_project(&folder).unwrap_or_default();
+                self.project = Some(Project { folder, info });
                 self.task = None;
-                self.created = Some(Created {
-                    folder: job.folder,
-                    choices: job.choices,
-                });
+                self.created = Some(Created { folder: job.folder });
             }
             Err(error) => self.create_problem = Some(error.0),
         }
     }
 
+    /// Takes the game in `folder` as the current one. A folder that holds no game is a problem
+    /// shown on the screen, not a refused command: the person chose it in a dialog.
     pub fn open_project(&mut self, folder: &str) -> Result<(), ForgeError> {
         self.idle()?;
         let folder = PathBuf::from(folder);
-        if !folder.is_absolute() {
-            return Err(ForgeError::new("write the game's full folder path"));
+        let opened = if folder.is_absolute() {
+            read_project(&folder)
+        } else {
+            Err(ForgeError::new("write the game's full folder path"))
+        };
+        match opened {
+            Ok(info) => {
+                // The "created" message is about another game, or says what is now shown below.
+                self.created = None;
+                self.project = Some(Project { folder, info });
+                self.open_problem = None;
+                self.task = None;
+            }
+            Err(error) => self.open_problem = Some(error.0),
         }
-        check_project(&folder)?;
-        self.project = Some(folder);
-        self.task = None;
         Ok(())
     }
 
@@ -193,8 +222,10 @@ impl Model {
         self.idle()?;
         let folder = self
             .project
-            .clone()
-            .ok_or_else(|| ForgeError::new("there is no game yet: create one first"))?;
+            .as_ref()
+            .map(|project| project.folder.clone())
+            .ok_or_else(|| ForgeError::new("there is no game yet: create or open one first"))?;
+        self.open_problem = None;
         match TaskJob::new(kind, folder) {
             Ok(job) => {
                 self.task = Some(Task::started(kind));

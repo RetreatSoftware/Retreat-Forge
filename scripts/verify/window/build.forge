@@ -11,6 +11,7 @@ assert.can_build false
 assert.can_create false
 wait.idle
 assert.task succeeded
+assert.task_hint choose a way to play
 assert.can_build true
 assert.file {work}/tiny_game/target/debug/.cargo-lock
 snapshot built

@@ -31,8 +31,8 @@ pub struct Response {
     pub view: View,
     /// Why the command was refused or an assertion failed.
     pub error: Option<String>,
-    /// The host should ask for a folder and send it as `project.folder`.
-    pub pick_folder: bool,
+    /// The host should ask for a folder and send it as the argument of this command.
+    pub pick_folder: Option<&'static str>,
 }
 
 struct State {
@@ -92,11 +92,19 @@ impl Session {
 
     /// Runs one command line. Only the `wait.*` commands and `assert.still` take time.
     pub fn dispatch(&self, line: &str) -> Response {
-        let mut pick_folder = false;
+        let mut pick_folder = None;
         let result = parse_command(line).and_then(|command| {
-            pick_folder = command == Command::ProjectBrowse;
+            pick_folder = match command {
+                Command::ProjectBrowse => Some("project.folder"),
+                Command::ProjectOpenBrowse => Some("project.open"),
+                _ => None,
+            };
             self.run(command)
         });
+        // A refused request asks for nothing.
+        if result.is_err() {
+            pick_folder = None;
+        }
         let state = self.shared.lock();
         Response {
             view: view(&state.model),
@@ -134,6 +142,7 @@ impl Session {
         match command {
             // The host acts on these.
             Command::ViewGet | Command::ProjectBrowse | Command::Snapshot(_) | Command::Quit => {}
+            Command::ProjectOpenBrowse => state.model.idle()?,
             Command::TemplateLoad(folder) => state.model.load_template(folder)?,
             Command::OptionSet { option, choice } => state.model.set_option(&option, &choice)?,
             Command::ProjectFolder(folder) => state.model.set_folder(&folder)?,

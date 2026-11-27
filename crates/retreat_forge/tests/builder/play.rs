@@ -68,5 +68,5 @@ fn what_cannot_start_is_explained() {
     assert!(error.0.contains("play.bat"), "{error}");
     let empty = Scratch::fresh();
     let error = play_invocation(&empty.0, &local, true).unwrap_err();
-    assert!(error.0.contains("forge create"), "{error}");
+    assert!(error.0.contains("not a game made with Forge"), "{error}");
 }

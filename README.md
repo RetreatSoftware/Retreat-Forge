@@ -17,15 +17,41 @@ If a combination of features is incompatible, Forge explains why instead of prod
 
 ## What works today
 
-A command line that makes the arena shooter with the modules you choose, as a project of its own,
-and builds and starts it ([docs/builder.md](docs/builder.md)). A desktop window does the same:
-choose the modules, create the project, build it, play it ([docs/window.md](docs/window.md)):
+Retreat Forge makes the arena shooter with the modules you choose, as a project of its own, and
+builds and plays it: in a desktop window ([docs/window.md](docs/window.md)) or on the command line
+([docs/builder.md](docs/builder.md)). It runs from this source folder.
+
+## The window (Windows)
+
+Needed: [Rust](https://rustup.rs), [Node](https://nodejs.org), and Retreat-Arena cloned next to
+this repository.
+
+Double-click `start-forge.bat` in this folder, or run it from PowerShell here:
 
 ```powershell
-node scripts/window/start.mjs
+.\start-forge.bat
 ```
 
-## From a new game to playing it (Windows, PowerShell)
+The first start takes a few minutes. Then:
+
+1. Choose what is in the game.
+2. Choose an empty or new folder for it, outside the repositories.
+3. Press **Create game**.
+4. Press **Play alone**, **Two players on this computer** or **Network play in browsers**. A game's
+   first build takes about 10 minutes (6-core PC); **Cancel** and **Stop** end it.
+
+**Open a game…** brings back a game made earlier. Network play needs two more tools, once per
+computer; the window names them when they are missing:
+
+```powershell
+rustup target add wasm32-unknown-unknown
+```
+
+```powershell
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+```
+
+## The command line (Windows, PowerShell)
 
 Needed: [Rust](https://rustup.rs), [Node](https://nodejs.org) for the browser version, and
 Retreat-Arena cloned next to this repository. Run the commands from this repository's folder.

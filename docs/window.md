@@ -1,16 +1,17 @@
-# The window (Forge window tasks F1 and F2)
+# The window
 
-The desktop window on top of the builder: choose the options, folder and name, create the game,
-build it, play it and stop it. Plan: `FORGE_UI_PLAN.md` in the `Retreat` repository. Not yet here:
-opening an existing project from the screen (F3; the command `project.open` already exists).
+The desktop window on top of the builder: choose the options, folder and name and create the game,
+or open one made before; build it, play it, stop it. Plan: `FORGE_UI_PLAN.md` in the `Retreat`
+repository. Not here: an installer, a bundled toolchain, editing an existing game's modules.
 
 ## Start it (PowerShell, from the repository root)
 
-Needs Rust, Node (with npm) and Retreat-Arena cloned next to this repository. The first build takes
-a few minutes and downloads Tauri and TypeScript into the project.
+Needs Rust, Node (with npm) and Retreat-Arena cloned next to this repository. The first start takes
+a few minutes and downloads Tauri and TypeScript into the project. `start-forge.bat` (or a double
+click on it) checks for Rust and Node and runs `node scripts/window/start.mjs`.
 
 ```powershell
-node scripts/window/start.mjs
+.\start-forge.bat
 ```
 
 ## Parts
@@ -36,7 +37,11 @@ choices and fields carry the line they send (`data-command`, `data-input`); in t
 - **Messages are shared with the command line**, so they name no flag as the only way.
 - **No web server and no Tauri command line:** `build.rs` builds `ui/dist` and Tauri puts it into
   the program (`custom-protocol`).
-- **While a job runs** the screen asks again every 200 ms; fields cannot be changed.
+- **While a job runs** the screen asks again every 200 ms. The options, folder and name are locked
+  only while a game is created; during a build or game they stay usable, but nothing else starts.
+- **A button that cannot be pressed says why** next to it, unless a field already shows the reason.
+- **Opening a game** takes its folder from a dialog and shows the name and choices its
+  `retreat-project.json` records.
 - **`default-members`** keeps a plain `cargo run` meaning the command line.
 - **What runs** comes from the builder (`build_invocations`, `play_invocation`): `cargo build
   --locked`, `cargo run --locked`, and the game's own `play.bat` and `play-lan.bat` (Windows only).
@@ -73,7 +78,7 @@ node scripts/window/check.mjs --app
 
 Starts the real window (Windows), drives it through WebView2's debugging port and writes pictures.
 It also closes the window, and once kills it, during a build, and checks that the build ended. Not
-covered by any script: the folder dialog behind Browse.
+covered by any script: the system's folder dialog behind "Browse" and "Open a game".
 
 CI runs the tests of the builder and the window logic and builds the screen on Linux, and lints the
 app on Windows. It runs neither picture check.

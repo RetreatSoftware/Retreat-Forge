@@ -22,4 +22,4 @@ pub use command::{COMMANDS, Command, CommandSpec, parse_command};
 pub use script::{prepare_work, run_script};
 pub use session::{Response, Session};
 pub use task::{PlayKind, TaskKind, TaskStatus};
-pub use view::{ChoiceView, CreatedView, OptionView, PlayView, Problems, TaskView, View};
+pub use view::{ChoiceView, OptionView, PlayView, Problems, ProjectView, TaskView, View};

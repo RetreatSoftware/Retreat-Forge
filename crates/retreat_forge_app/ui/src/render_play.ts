@@ -1,6 +1,6 @@
 // Draws the "Build and play" part of a `View`. Decides nothing.
 
-import { element, reveal, say } from "./dom.js";
+import { element, list, say } from "./dom.js";
 import type { PlayWay, Task, View } from "./view.js";
 
 /** One button with its explanation per way of playing, however many there are. */
@@ -44,10 +44,9 @@ function renderLog(lines: string[]): void {
   if (follows) log.scrollTop = log.scrollHeight;
 }
 
-let shownStatus = "";
-
 function renderTask(task: Task, stop: string | null): void {
   say("task-message", task.message);
+  say("task-hint", task.hint);
   const button = element<HTMLButtonElement>("stop");
   button.hidden = stop === null;
   button.textContent = stop ?? "";
@@ -61,27 +60,31 @@ function renderTask(task: Task, stop: string | null): void {
   const what = task.progress?.what ? `: ${task.progress.what}` : "";
   say("progress-text", task.progress && `${task.progress.done} of ${task.progress.total} parts${what}`);
 
-  element("addresses").replaceChildren(
-    ...task.addresses.map((address) => {
-      const item = document.createElement("li");
-      item.className = "path";
-      item.textContent = address;
-      return item;
-    }),
-  );
+  list("addresses", task.addresses);
   element("certificate").hidden = task.addresses.length === 0;
   say("task-problem", task.problem);
   renderLog(task.log);
 }
 
+let shownProject = "";
+let shownStatus = "";
+
 export function renderPlay(view: View): void {
-  say("project", view.project);
+  const project = view.project;
+  element("play").hidden = project === null;
+  say("project-title", project?.title ?? null);
+  say("project-folder", project?.folder ?? null);
+  list("project-choices", project?.choices ?? []);
   element<HTMLButtonElement>("build").disabled = !view.can_build;
   renderWays(view.play);
   element("task").hidden = view.task === null;
   if (view.task) renderTask(view.task, view.stop);
-  reveal("play", view.project !== null);
-  // A task that starts or ends is brought into view, once.
+  // A game that was just created or opened is brought into view with its buttons, and so is a
+  // build or game that starts or ends. Once each.
+  if ((project?.folder ?? "") !== shownProject) {
+    shownProject = project?.folder ?? "";
+    if (project) element("play").scrollIntoView({ block: "nearest" });
+  }
   const status = view.task?.status ?? "";
   if (status !== shownStatus) {
     shownStatus = status;

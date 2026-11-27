@@ -7,6 +7,7 @@ wait.log tiny game running as game
 assert.task running
 assert.can_play false
 assert.can_stop true
+assert.task_hint Escape releases it
 snapshot playing
 game.stop
 wait.idle

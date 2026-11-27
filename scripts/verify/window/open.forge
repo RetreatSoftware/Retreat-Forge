@@ -1,0 +1,24 @@
+# Opening a game made before: a wrong folder is explained, a game shows what it is.
+assert.create_hint First choose a folder
+project.open {work}
+assert.problem open is not a game made with Forge
+assert.can_build false
+snapshot open_wrong_folder
+project.folder {work}/Fox Duel
+option.set items inventory
+project.create
+wait.idle
+assert.project Fox Duel
+assert.create_hint choose another folder
+assert.no_problem open
+project.open {work}/tiny_game
+assert.project Tiny Game
+project.open {work}/Fox Duel
+assert.project Fox Duel
+# The folder field still names that game: nothing is wrong, it only cannot be created again.
+assert.no_problem folder
+assert.can_create false
+assert.create_hint choose another folder
+assert.can_build true
+assert.can_play true
+snapshot opened

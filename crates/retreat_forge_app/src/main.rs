@@ -13,17 +13,22 @@ use tauri_plugin_dialog::DialogExt;
 #[tauri::command(async)]
 fn dispatch(app: AppHandle, session: State<'_, Session>, line: String) -> Response {
     let response = session.dispatch(&line);
-    if !response.pick_folder {
+    let Some(command) = response.pick_folder else {
         return response;
-    }
+    };
+    let title = if command == "project.open" {
+        "The folder of the game to open"
+    } else {
+        "Folder for the new game (new or empty)"
+    };
     let picked = app
         .dialog()
         .file()
-        .set_title("Folder for the new game (new or empty)")
+        .set_title(title)
         .blocking_pick_folder()
         .and_then(|folder| folder.into_path().ok());
     match picked {
-        Some(folder) => session.dispatch(&format!("project.folder {}", folder.display())),
+        Some(folder) => session.dispatch(&format!("{command} {}", folder.display())),
         // Closed without choosing.
         None => session.dispatch("view.get"),
     }

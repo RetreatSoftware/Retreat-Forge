@@ -39,7 +39,7 @@ function renderOptions(view: View): void {
   const choices = view.options.flatMap((option) => option.choices);
   buttons.forEach((button, index) => {
     button.checked = choices[index].selected;
-    button.disabled = view.busy;
+    button.disabled = view.creating;
   });
 }
 
@@ -58,28 +58,22 @@ export function render(view: View): void {
   renderOptions(view);
   say("options-problem", view.problems.options);
 
-  renderField("folder", view.folder, view.busy);
-  renderField("name", view.name, view.busy);
+  renderField("folder", view.folder, view.creating);
+  renderField("name", view.name, view.creating);
   say("folder-problem", view.problems.folder);
   say("name-problem", view.problems.name);
   say("game-name", view.game_name === null ? null : `The game will be called “${view.game_name}”.`);
   document.querySelectorAll<HTMLButtonElement>("button[data-idle-only]").forEach((button) => {
-    button.disabled = view.busy;
+    button.disabled = view.creating;
   });
+  element<HTMLButtonElement>("open").disabled = !view.can_open;
+  say("open-problem", view.problems.open);
 
+  say("create-hint", view.create_hint);
   element<HTMLButtonElement>("create").disabled = !view.can_create;
   element("create-problem").textContent = view.problems.create ?? "";
-  element("created-folder").textContent = view.created?.folder ?? "";
-  element("created-choices").replaceChildren(
-    ...(view.created?.choices ?? []).map((title) => {
-      const item = document.createElement("li");
-      item.textContent = title;
-      return item;
-    }),
-  );
   // Last, with their text in place, so that the whole of them is scrolled into view.
-  // "busy" is about creating; a build or game shows its own state below.
-  reveal("busy", view.busy && view.task?.status !== "running");
+  reveal("busy", view.creating);
   reveal("created", view.created !== null);
   reveal("create-problem", view.problems.create !== null);
   renderPlay(view);
