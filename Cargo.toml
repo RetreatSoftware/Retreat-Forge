@@ -1,9 +1,11 @@
 # Retreat-Forge: the builder that turns a module selection into a game project (library and command
-# line; no window yet). Details: docs/builder.md.
+# line, docs/builder.md) and the desktop window on top of it (docs/window.md).
 
 [workspace]
 resolver = "3"
-members = ["crates/retreat_forge"]
+members = ["crates/retreat_forge", "crates/retreat_forge_app", "crates/retreat_forge_window"]
+# A plain `cargo run` is the command line.
+default-members = ["crates/retreat_forge"]
 
 [workspace.package]
 version = "0.1.0"

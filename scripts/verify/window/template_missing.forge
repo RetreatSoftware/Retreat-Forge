@@ -1,0 +1,8 @@
+# Without a template the screen says what to do; trying again reads it.
+template.load {work}/no_template
+assert.problem template there is no game template
+assert.can_create false
+snapshot template_missing
+template.load
+assert.no_problem template
+assert.choice items loot

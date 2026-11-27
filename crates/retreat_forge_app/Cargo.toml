@@ -1,0 +1,21 @@
+[package]
+name = "retreat_forge_app"
+description = "The Retreat Forge desktop window (Tauri). All it does is in retreat_forge_window."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "forge-app"
+path = "src/main.rs"
+test = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+retreat_forge_window = { path = "../retreat_forge_window" }
+# custom-protocol: the screen files are built into the program, so `cargo run` needs no web server
+# and no Tauri command line.
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2"

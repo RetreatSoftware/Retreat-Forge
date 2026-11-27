@@ -35,7 +35,7 @@ const NOT_COPIED: &[&str] = &["scripts/combinations"];
 pub type ProjectFiles = BTreeMap<String, Vec<u8>>;
 
 /// The folder must be new or empty, and outside the template.
-pub(crate) fn check_folder(folder: &Path, template: &Path) -> Result<(), ForgeError> {
+pub fn check_folder(folder: &Path, template: &Path) -> Result<(), ForgeError> {
     let shown = folder.display();
     if folder.is_file() {
         return Err(ForgeError::new(format!(

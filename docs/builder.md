@@ -2,8 +2,8 @@
 
 `crates/retreat_forge`: a library and the `forge` command line. It turns the arena template and a
 choice per option into a standalone game project. Plan: `BUILD_PIPELINE_PLAN.md` in the `Retreat`
-repository. Not here: a window, a bundled toolchain, installed engine versions, installers, adding
-modules to an existing project.
+repository. Not here: a bundled toolchain, installed engine versions, installers, adding modules to
+an existing project. The desktop window on top of it: [window.md](window.md).
 
 ## Commands (PowerShell, from this folder)
 

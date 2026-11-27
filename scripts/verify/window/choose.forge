@@ -1,0 +1,16 @@
+# The options of the template, their defaults, and choosing others.
+assert.choice rockets on
+assert.choice items loot
+assert.can_create false
+assert.no_problem folder
+snapshot start
+option.set rockets off
+option.set items inventory
+assert.choice rockets off
+assert.choice items inventory
+project.folder {work}/my_game
+assert.game_name My Game
+assert.can_create true
+project.name Fox Duel
+assert.game_name Fox Duel
+snapshot chosen

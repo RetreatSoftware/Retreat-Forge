@@ -1,0 +1,13 @@
+# A creation that fails says why beside Create, writes nothing and can be tried again. `serde`
+# passes the name check and is refused during creation: a package the game uses has that name.
+project.folder {work}/game
+project.name serde
+assert.can_create true
+project.create
+wait.idle
+assert.busy false
+assert.problem create already the name of a package
+assert.can_create true
+snapshot create_failed
+project.name
+assert.no_problem create

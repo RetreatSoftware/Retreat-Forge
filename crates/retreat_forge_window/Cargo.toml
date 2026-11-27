@@ -1,0 +1,20 @@
+[package]
+name = "retreat_forge_window"
+description = "What the Forge window shows and does: its commands and screen state, without a window."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "forge-window-script"
+path = "src/bin/forge_window_script.rs"
+test = false
+
+[dependencies]
+retreat_forge = { path = "../retreat_forge" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

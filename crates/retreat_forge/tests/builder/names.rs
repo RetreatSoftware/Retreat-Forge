@@ -18,7 +18,7 @@ fn a_name_comes_from_the_folder_or_the_request() {
 fn a_name_cargo_cannot_use_is_refused_with_what_to_do() {
     for bad in ["", "2fast", "caça", "a/b", "test", "bevy", "retreat_engine"] {
         let error = ProjectName::for_project(Some(bad), Path::new("x")).unwrap_err();
-        assert!(error.0.contains("--name"), "{bad}: {error}");
+        assert!(error.0.contains("another name"), "{bad}: {error}");
     }
 }
 
@@ -41,5 +41,5 @@ fn the_lock_loses_left_out_packages_and_sorts_the_renamed_one() {
 #[test]
 fn a_name_a_dependency_has_is_refused() {
     let error = rewrite_lock(LOCK, &[], "game", "zeta").unwrap_err();
-    assert!(error.0.contains("--name"), "{error}");
+    assert!(error.0.contains("another name"), "{error}");
 }

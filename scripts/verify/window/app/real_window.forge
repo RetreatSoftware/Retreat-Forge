@@ -1,0 +1,13 @@
+# For the real desktop window (scripts/window/check.mjs --app): it starts, shows the template's
+# options, answers commands and creates a game.
+assert.choice rockets on
+assert.no_problem template
+option.set items inventory
+project.folder {work}/window_game
+assert.can_create true
+snapshot app_chosen
+project.create
+wait.idle
+assert.created {work}/window_game
+assert.file {work}/window_game/retreat-project.json
+snapshot app_created

@@ -1,0 +1,21 @@
+# Creating a game: busy while it runs, then done; the same folder cannot be used twice.
+option.set rockets off
+option.set items none
+project.folder {work}/small game
+assert.game_name Small Game
+job.hold
+project.create
+assert.busy true
+assert.can_create false
+snapshot creating
+job.release
+wait.idle
+assert.busy false
+assert.created {work}/small game
+assert.file {work}/small game/retreat-project.json
+assert.file {work}/small game/Cargo.toml
+assert.no_problem folder
+assert.can_create false
+snapshot created
+project.folder {work}/another
+assert.can_create true

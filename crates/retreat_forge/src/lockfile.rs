@@ -48,7 +48,7 @@ pub fn rewrite_lock(
             renamed = true;
         } else if name == to {
             return Err(ForgeError::new(format!(
-                "`{to}` is already the name of a package the game uses; pick another with --name"
+                "`{to}` is already the name of a package the game uses; give the game another name"
             )));
         }
         let name = value(&block, "name").unwrap_or_default().to_string();

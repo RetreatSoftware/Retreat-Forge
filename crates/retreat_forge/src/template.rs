@@ -64,6 +64,14 @@ pub struct ScriptRule {
     pub without_header: String,
 }
 
+/// Where the template is when nobody names one: the `RETREAT_TEMPLATE` environment variable, else
+/// the Retreat-Arena folder next to Retreat-Forge.
+pub fn default_template_folder() -> PathBuf {
+    std::env::var_os("RETREAT_TEMPLATE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Retreat-Arena"))
+}
+
 /// A template on disk.
 #[derive(Debug, Clone)]
 pub struct Template {
@@ -77,7 +85,8 @@ impl Template {
         let text = fs::read_to_string(&path).map_err(|error| {
             ForgeError::new(format!(
                 "there is no game template at {}: cannot read {SPEC_FILE} ({error}). Clone \
-                 Retreat-Arena next to Retreat-Forge, or pass --template <folder>",
+                 Retreat-Arena next to Retreat-Forge, or name its folder in the RETREAT_TEMPLATE \
+                 environment variable (command line: --template <folder>)",
                 folder.display()
             ))
         })?;

@@ -1,2 +1,6 @@
 /target
 CLAUDE.local.md
+# The window screen: installed packages, build output, Tauri generated schemas.
+node_modules/
+/crates/retreat_forge_app/ui/dist/
+/crates/retreat_forge_app/gen/

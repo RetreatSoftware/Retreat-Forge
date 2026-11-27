@@ -1,6 +1,6 @@
 # Short on purpose: nothing of a generated game is compiled here (the tests let Cargo read each
-# project's dependencies with its lock unchanged). Building and playing every selection is a local
-# check (docs/builder.md).
+# project's dependencies with its lock unchanged). Building and playing every selection, and the
+# pictures of the window, are local checks (docs/builder.md, docs/window.md).
 name: ci
 
 on:
@@ -11,6 +11,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Builder and window logic. The app crate needs Linux system libraries, so it is linted below.
   builder:
     runs-on: ubuntu-latest
     defaults:
@@ -32,10 +33,22 @@ jobs:
         with:
           workspaces: Retreat-Forge
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --exclude retreat_forge_app --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --exclude retreat_forge_app --locked
+      - name: The window's screen type-checks and builds
+        run: node scripts/window/build_ui.mjs
       - name: The command line creates the full and the smallest game
         run: |
           cargo run --locked -- options
           cargo run --locked -- create "$RUNNER_TEMP/full_game"
           cargo run --locked -- create "$RUNNER_TEMP/small_game" --set rockets=off --set items=none
+
+  window-app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy -p retreat_forge_app --locked -- -D warnings

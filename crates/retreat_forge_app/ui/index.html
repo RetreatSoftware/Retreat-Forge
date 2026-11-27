@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Retreat Forge</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Retreat Forge</h1>
+        <p>Make your own arena game: choose what is in it, say where it goes, create it.</p>
+      </header>
+
+      <p id="failure" class="problem" role="alert" hidden></p>
+
+      <section id="template-missing" class="card" hidden>
+        <h2>The game template is missing</h2>
+        <p id="template-problem" class="problem"></p>
+        <button type="button" data-command="template.load">Try again</button>
+      </section>
+
+      <div id="game">
+        <section class="card">
+          <h2>1. What is in the game</h2>
+          <div id="options"></div>
+          <p id="options-problem" class="problem" role="alert" hidden></p>
+        </section>
+
+        <section class="card">
+          <h2>2. Where it goes</h2>
+          <label for="folder">Folder (new or empty)</label>
+          <div class="row">
+            <input id="folder" type="text" spellcheck="false" autocomplete="off"
+              placeholder="C:\Users\you\my_game" data-input="project.folder">
+            <button type="button" data-command="project.browse">Browse…</button>
+          </div>
+          <p id="folder-problem" class="problem" role="alert" hidden></p>
+          <label for="name">Name of the game (optional: the folder's name)</label>
+          <input id="name" type="text" spellcheck="false" autocomplete="off" data-input="project.name">
+          <p id="game-name" class="hint" hidden></p>
+          <p id="name-problem" class="problem" role="alert" hidden></p>
+        </section>
+
+        <section class="card">
+          <h2>3. Create</h2>
+          <button id="create" type="button" class="primary" data-command="project.create">Create game</button>
+          <p id="busy" class="hint" role="status" hidden>Creating the game… The first time takes longer, because the building blocks are downloaded.</p>
+          <p id="create-problem" class="problem" role="alert" hidden></p>
+          <div id="created" class="success" role="status" hidden>
+            <p><strong>Your game was created.</strong></p>
+            <p id="created-folder" class="path"></p>
+            <ul id="created-choices"></ul>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

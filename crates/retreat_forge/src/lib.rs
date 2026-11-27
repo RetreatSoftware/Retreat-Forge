@@ -26,9 +26,9 @@ pub use error::ForgeError;
 pub use lockfile::rewrite_lock;
 pub use name::ProjectName;
 pub use play::{Invocation, PlayMode, check_project, play_invocation};
-pub use project::{PROJECT_FILE, ProjectFiles, project_files, write_project};
+pub use project::{PROJECT_FILE, ProjectFiles, check_folder, project_files, write_project};
 pub use selection::{Selection, select};
-pub use template::{Template, TemplateSpec};
+pub use template::{Template, TemplateSpec, default_template_folder};
 
 /// What the user asked `create` for.
 pub struct CreateRequest<'a> {
@@ -46,7 +46,7 @@ pub fn create(request: &CreateRequest) -> Result<Selection, ForgeError> {
     let template = Template::load(request.template)?;
     let selection = select(&template.spec, request.choices)?;
     let name = ProjectName::for_project(request.name, request.folder)?;
-    project::check_folder(request.folder, request.template)?;
+    check_folder(request.folder, request.template)?;
     let catalog = load_catalog(&template)?;
     check_modules(&template, &selection, &catalog)?;
     let files = project_files(&template, &selection, &name, &catalog)?;

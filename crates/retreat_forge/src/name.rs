@@ -32,7 +32,7 @@ impl ProjectName {
                 .and_then(|name| name.to_str())
                 .ok_or_else(|| {
                     ForgeError::new(
-                        "the folder has no name to call the game by; pass --name <name>",
+                        "the folder has no name to call the game by; give the game a name",
                     )
                 })?
                 .to_string(),
@@ -45,13 +45,13 @@ impl ProjectName {
         if !starts_with_letter || !plain || package.len() > 50 {
             return Err(ForgeError::new(format!(
                 "`{text}` cannot name a game: start with a letter and use only letters a-z, \
-                 digits, spaces, `-` or `_` (at most 50); pass --name <name>"
+                 digits, spaces, `-` or `_` (at most 50); give the game another name"
             )));
         }
         if TAKEN.contains(&package.as_str()) || package.starts_with("retreat_") {
             return Err(ForgeError::new(format!(
-                "`{package}` is a name the game's own building blocks use; pick another with \
-                 --name <name>"
+                "`{package}` is a name the game's own building blocks use; give the game another \
+                 name"
             )));
         }
         let title = package

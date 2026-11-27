@@ -1,0 +1,22 @@
+# What is wrong is said next to what caused it, and Create cannot be pressed.
+project.folder games/my_game
+assert.problem folder full path
+assert.can_create false
+snapshot relative_folder
+project.folder {work}/2fast
+assert.no_problem folder
+assert.problem name cannot name a game
+assert.can_create false
+snapshot bad_name
+project.name Quick
+assert.no_problem name
+assert.can_create true
+# After this the work folder is not empty.
+project.folder {work}/first
+project.name
+project.create
+wait.idle
+project.folder {work}
+assert.problem folder never overwrites
+assert.can_create false
+snapshot folder_not_empty

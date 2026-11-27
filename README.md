@@ -17,8 +17,14 @@ If a combination of features is incompatible, Forge explains why instead of prod
 
 ## What works today
 
-A command line (no window yet) that makes the arena shooter with the modules you choose, as a
-project of its own, and builds and starts it. Details: [docs/builder.md](docs/builder.md).
+A command line that makes the arena shooter with the modules you choose, as a project of its own,
+and builds and starts it ([docs/builder.md](docs/builder.md)). A first desktop window chooses the
+modules and creates the project; building and playing are not in it yet
+([docs/window.md](docs/window.md)):
+
+```powershell
+node scripts/window/start.mjs
+```
 
 ## From a new game to playing it (Windows, PowerShell)
 

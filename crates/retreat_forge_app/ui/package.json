@@ -1,0 +1,8 @@
+{
+  "name": "retreat-forge-window-ui",
+  "private": true,
+  "description": "The screen of the Forge window. Built by scripts/window/build_ui.mjs.",
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}

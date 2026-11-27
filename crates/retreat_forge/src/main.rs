@@ -1,7 +1,8 @@
 //! The `forge` command line. Everything it does is a function of the library.
 
 use retreat_forge::{
-    CreateRequest, ForgeError, PlayMode, Template, check_project, create, play_invocation,
+    CreateRequest, ForgeError, PlayMode, Template, check_project, create, default_template_folder,
+    play_invocation,
 };
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -131,9 +132,7 @@ fn parse(mut words: impl Iterator<Item = String>) -> Result<Arguments, ForgeErro
 }
 
 fn template_folder(asked: Option<PathBuf>) -> PathBuf {
-    asked
-        .or_else(|| std::env::var_os("RETREAT_TEMPLATE").map(PathBuf::from))
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Retreat-Arena"))
+    asked.unwrap_or_else(default_template_folder)
 }
 
 fn print_options(template: &Template) {
