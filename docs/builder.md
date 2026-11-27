@@ -1,9 +1,9 @@
-# The builder (build pipeline step B2)
+# The builder (build pipeline steps B2 and B3)
 
 `crates/retreat_forge`: a library and the `forge` command line. It turns the arena template and a
 choice per option into a standalone game project. Plan: `BUILD_PIPELINE_PLAN.md` in the `Retreat`
 repository. Not here: a window, a bundled toolchain, installed engine versions, installers, adding
-modules to an existing project, and run commands (step B3).
+modules to an existing project.
 
 ## Commands (PowerShell, from this folder)
 
@@ -18,6 +18,14 @@ cargo run -- create ..\..\my_game --set rockets=off --set items=inventory
 ```powershell
 cargo run -- build ..\..\my_game --web
 ```
+
+```powershell
+cargo run -- run ..\..\my_game
+```
+
+`run` plays alone (game arguments after `--`, e.g. `-- --headless --commands <script>`);
+`run <folder> --local [--port n]` starts a server and two windows;
+`run <folder> --lan [--port n] [--web-port n] [--lan-address a]` serves browsers on the local network.
 
 ## Decisions
 
@@ -37,13 +45,22 @@ cargo run -- build ..\..\my_game --web
   All files are prepared in memory, written beside the folder and renamed into place. A folder with
   anything in it is never touched.
 - **Same selection, same files:** from the same template state.
+- **Running:** `--local` and `--lan` only start the project's own `play.bat` and `play-lan.bat`
+  (Windows only), so a project works the same without Forge (`play.rs`).
 
 ## Verify a change
 
 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (needs the template;
-CI checks it out). A change to what projects contain also needs a created project built and played:
-create the full and the smallest selection in a folder outside the repositories and run, in each,
-the commands under "Verify a change" in its `CLAUDE.md` (and its network check when it has one).
+CI checks it out and compiles no game.
+
+A change to what projects contain, or to the template, also needs every selection created, built and
+played (long; run it in the background, then open the pictures in `target/snapshots/<selection>/`):
+
+```powershell
+node scripts/check_selections.mjs
+```
+
+All selections share `target/selections/`. Name some to check only those.
 
 ## Known limits
 

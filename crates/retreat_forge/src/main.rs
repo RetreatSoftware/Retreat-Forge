@@ -1,6 +1,8 @@
 //! The `forge` command line. Everything it does is a function of the library.
 
-use retreat_forge::{CreateRequest, ForgeError, PROJECT_FILE, Template, create};
+use retreat_forge::{
+    CreateRequest, ForgeError, PlayMode, Template, check_project, create, play_invocation,
+};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -12,6 +14,12 @@ const USAGE: &str = "Retreat Forge: make a game from a selection of modules.
       make a project in a new or empty folder; options not set take their default
   forge build <folder> [--web]
       build the project's game; --web builds the browser version too
+  forge run <folder> [-- <game arguments>]
+      play alone, in one window
+  forge run <folder> --local [--port <udp port>]
+      a server and two client windows on this computer (Windows)
+  forge run <folder> --lan [--port <udp port>] [--web-port <tcp port>] [--lan-address <ip>]
+      serve the browser game to the local network (Windows); Ctrl+C stops it
 
 The template is the Retreat-Arena folder: --template, else the RETREAT_TEMPLATE environment
 variable, else the folder next to Retreat-Forge.";
@@ -25,6 +33,13 @@ struct Arguments {
     choices: Vec<(String, String)>,
     template: Option<PathBuf>,
     web: bool,
+    local: bool,
+    lan: bool,
+    port: Option<u16>,
+    web_port: Option<u16>,
+    lan_address: Option<String>,
+    /// What follows `--`, for the game itself.
+    game: Vec<String>,
 }
 
 fn parse(mut words: impl Iterator<Item = String>) -> Result<Arguments, ForgeError> {
@@ -48,7 +63,39 @@ fn parse(mut words: impl Iterator<Item = String>) -> Result<Arguments, ForgeErro
                 )))
             }
         };
+        let number = |flag: &str, text: String| {
+            text.parse::<u16>()
+                .ok()
+                .filter(|port| *port > 0)
+                .ok_or_else(|| {
+                    ForgeError::new(format!("{flag} needs a port from 1 to 65535, not `{text}`"))
+                })
+        };
         match word.as_str() {
+            "--" => {
+                allowed(&["run"])?;
+                arguments.game = words.by_ref().collect();
+            }
+            "--local" => {
+                allowed(&["run"])?;
+                arguments.local = true;
+            }
+            "--lan" => {
+                allowed(&["run"])?;
+                arguments.lan = true;
+            }
+            "--port" => {
+                allowed(&["run"])?;
+                arguments.port = Some(number("--port", value("--port")?)?);
+            }
+            "--web-port" => {
+                allowed(&["run"])?;
+                arguments.web_port = Some(number("--web-port", value("--web-port")?)?);
+            }
+            "--lan-address" => {
+                allowed(&["run"])?;
+                arguments.lan_address = Some(value("--lan-address")?);
+            }
             "--template" => {
                 allowed(&["options", "create"])?;
                 arguments.template = Some(value("--template")?.into());
@@ -72,7 +119,7 @@ fn parse(mut words: impl Iterator<Item = String>) -> Result<Arguments, ForgeErro
                 arguments.web = true;
             }
             _ if !word.starts_with('-') && arguments.folder.is_none() => {
-                allowed(&["create", "build"])?;
+                allowed(&["create", "build", "run"])?;
                 arguments.folder = Some(word.into());
             }
             _ => {
@@ -126,17 +173,43 @@ fn run_in(folder: &Path, tool: &str, arguments: &[&str]) -> Result<(), ForgeErro
 }
 
 fn build(folder: &Path, web: bool) -> Result<(), ForgeError> {
-    if !folder.join(PROJECT_FILE).is_file() {
-        return Err(ForgeError::new(format!(
-            "{} is not a Forge project (no {PROJECT_FILE}); make one with `forge create`",
-            folder.display()
-        )));
-    }
+    check_project(folder)?;
     run_in(folder, "cargo", &["build", "--locked"])?;
     if web {
         run_in(folder, "node", &["scripts/web/build.mjs"])?;
     }
     Ok(())
+}
+
+/// The way to play that the flags ask for; a flag that does not belong to it is refused.
+fn play_mode(arguments: &Arguments) -> Result<PlayMode, ForgeError> {
+    let refuse = |problem: &str| Err(ForgeError::new(problem));
+    if arguments.local && arguments.lan {
+        return refuse("choose --local or --lan, not both");
+    }
+    if !arguments.lan && (arguments.web_port.is_some() || arguments.lan_address.is_some()) {
+        return refuse("--web-port and --lan-address go with --lan");
+    }
+    if !arguments.game.is_empty() && (arguments.local || arguments.lan) {
+        return refuse("arguments after `--` go to a game played alone");
+    }
+    if arguments.lan {
+        Ok(PlayMode::Lan {
+            port: arguments.port,
+            web_port: arguments.web_port,
+            address: arguments.lan_address.clone(),
+        })
+    } else if arguments.local {
+        Ok(PlayMode::Local {
+            port: arguments.port,
+        })
+    } else if arguments.port.is_some() {
+        refuse("--port goes with --local or --lan")
+    } else {
+        Ok(PlayMode::Alone {
+            game_arguments: arguments.game.clone(),
+        })
+    }
 }
 
 fn run(arguments: Arguments) -> Result<(), ForgeError> {
@@ -172,6 +245,12 @@ fn run(arguments: Arguments) -> Result<(), ForgeError> {
             let folder = folder()?;
             build(&folder, arguments.web)?;
             println!("Built. To play: `cargo run` in {}", folder.display());
+        }
+        "run" => {
+            let folder = folder()?;
+            let invocation = play_invocation(&folder, &play_mode(&arguments)?, cfg!(windows))?;
+            let words: Vec<&str> = invocation.arguments.iter().map(String::as_str).collect();
+            run_in(&folder, &invocation.program, &words)?;
         }
         "" | "help" | "--help" | "-h" => println!("{USAGE}"),
         other => {

@@ -6,13 +6,15 @@
 //! before the first file is written, so a refused request leaves the disk untouched.
 //!
 //! Steps: [`Template::load`] -> [`select`] -> [`load_catalog`] and [`check_modules`] ->
-//! [`project_files`] -> [`write_project`]. [`create`] runs them in that order.
+//! [`project_files`] -> [`write_project`]. [`create`] runs them in that order. A created project is
+//! started as [`play_invocation`] says.
 
 mod catalog;
 mod documents;
 mod error;
 mod lockfile;
 mod name;
+mod play;
 mod project;
 mod selection;
 mod template;
@@ -23,6 +25,7 @@ pub use catalog::{Catalog, check_modules, load_catalog};
 pub use error::ForgeError;
 pub use lockfile::rewrite_lock;
 pub use name::ProjectName;
+pub use play::{Invocation, PlayMode, check_project, play_invocation};
 pub use project::{PROJECT_FILE, ProjectFiles, project_files, write_project};
 pub use selection::{Selection, select};
 pub use template::{Template, TemplateSpec};

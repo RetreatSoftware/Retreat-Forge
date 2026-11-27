@@ -18,5 +18,53 @@ If a combination of features is incompatible, Forge explains why instead of prod
 ## What works today
 
 A command line (no window yet) that makes the arena shooter with the modules you choose, as a
-project of its own: see [docs/builder.md](docs/builder.md). Retreat-Arena must be cloned next to
-this repository.
+project of its own, and builds and starts it. Details: [docs/builder.md](docs/builder.md).
+
+## From a new game to playing it (Windows, PowerShell)
+
+Needed: [Rust](https://rustup.rs), [Node](https://nodejs.org) for the browser version, and
+Retreat-Arena cloned next to this repository. Run the commands from this repository's folder.
+
+The choices (`rockets`: `on` or `off`; `items`: `none`, `inventory` or `loot`; an option left out
+takes its default):
+
+```powershell
+cargo run -- options
+```
+
+Make a game in a new folder outside the repositories:
+
+```powershell
+cargo run -- create ..\..\my_game --set rockets=on --set items=loot
+```
+
+Play alone (nobody to shoot at). A new project's first build takes about 8 minutes (6-core PC); with
+the browser version its `target/` reaches about 6 GB:
+
+```powershell
+cargo run -- run ..\..\my_game
+```
+
+A server and two windows on this computer:
+
+```powershell
+cargo run -- run ..\..\my_game --local
+```
+
+For browsers on the local network (its first build takes about 7 minutes more), once per computer:
+
+```powershell
+rustup target add wasm32-unknown-unknown
+```
+
+```powershell
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+```
+
+```powershell
+cargo run -- run ..\..\my_game --lan
+```
+
+Open the address it prints in Chrome or Edge on each device, then choose Advanced and Proceed at the
+certificate warning. Allow the app on private networks if Windows asks (TCP 8443, UDP 5000).
+Ctrl+C stops the server. The project's own `README.md` has the controls.

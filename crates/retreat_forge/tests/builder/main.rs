@@ -3,6 +3,7 @@
 //! needs a network connection the first time.
 
 mod names;
+mod play;
 mod projects;
 mod refusals;
 
