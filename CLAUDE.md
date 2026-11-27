@@ -9,8 +9,9 @@ The root `../CLAUDE.md` also applies here. This file may narrow its scope (see "
 ## Status
 
 Early stage. The only code is the command-line builder (`crates/retreat_forge`, docs in `docs/builder.md`),
-requested by the user on 2026-11-27 for roadmap step 3. There is no window UI and no Tauri yet. Do not
-implement anything beyond what is explicitly requested.
+requested by the user on 2026-11-27 for roadmap step 3. The window (Tauri; select, build, play) was
+requested the same day for roadmap step 4: plan in `FORGE_UI_PLAN.md` of the `Retreat` repository. No
+installer or bundled toolchain yet. Do not implement anything beyond what is explicitly requested.
 
 ## Ecosystem context
 
@@ -18,7 +19,7 @@ Sibling repositories (cloned next to this one under `Retreat/`): `Retreat-CoreSD
 
 ## Decided direction
 
-- **Desktop application**, likely Tauri (Rust backend, TypeScript UI). Distributed through GitHub Releases as installers for Windows, macOS, and Linux. Cloning the repository is for contributors.
+- **Desktop application** in Tauri (decided 2026-11-27; Rust backend, TypeScript UI). Distributed through GitHub Releases as installers for Windows, macOS, and Linux. Cloning the repository is for contributors.
 - **Bundles the Rust toolchain**, so developers install nothing else.
 - **Installer and launcher role (similar to Unreal's launcher):** Forge installs engine and module versions once into a central location on the developer's machine, with readable source, and updates them independently of Forge itself.
 - **Projects are small and reference installed versions.** A project contains the developer's own game code and data, a project file naming the engine version and selected modules, and an AI context file. Developers choose where the project lives. Projects must not contain copies of the engine or modules by default.
@@ -29,7 +30,6 @@ Sibling repositories (cloned next to this one under `Retreat/`): `Retreat-CoreSD
 
 ## Open decisions (do not assume an answer)
 
-- Tauri versus another desktop framework.
 - Where the AI agent runs: inside Forge or in the developer's own coding tool pointed at the project.
 - Whether the agent may create module overrides without asking (current leaning: ask first).
 - Build latency strategy (warm caches, prebuilt artifacts) and signing/notarization of installers.
