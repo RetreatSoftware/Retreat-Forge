@@ -8,7 +8,9 @@ The root `../CLAUDE.md` also applies here. This file may narrow its scope (see "
 
 ## Status
 
-Early stage. No code exists yet. Do not implement anything beyond what is explicitly requested.
+Early stage. The only code is the command-line builder (`crates/retreat_forge`, docs in `docs/builder.md`),
+requested by the user on 2026-11-27 for roadmap step 3. There is no window UI and no Tauri yet. Do not
+implement anything beyond what is explicitly requested.
 
 ## Ecosystem context
 
