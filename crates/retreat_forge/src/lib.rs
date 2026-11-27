@@ -25,7 +25,7 @@ pub use catalog::{Catalog, check_modules, load_catalog};
 pub use error::ForgeError;
 pub use lockfile::rewrite_lock;
 pub use name::ProjectName;
-pub use play::{Invocation, PlayMode, check_project, play_invocation};
+pub use play::{Invocation, PlayMode, build_invocations, check_project, play_invocation};
 pub use project::{PROJECT_FILE, ProjectFiles, check_folder, project_files, write_project};
 pub use selection::{Selection, select};
 pub use template::{Template, TemplateSpec, default_template_folder};

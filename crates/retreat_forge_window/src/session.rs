@@ -3,17 +3,27 @@
 
 use crate::assertions;
 use crate::command::{Command, parse_command};
+use crate::lan_tools;
 use crate::model::{CreateJob, Model};
+use crate::process::{Ending, run_tree};
+use crate::task::{PlayKind, TaskJob, TaskKind};
 use crate::view::{View, view};
 use retreat_forge::{CreateRequest, ForgeError, create};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-/// How long `wait.idle` waits. Creating reads the engine and modules, which downloads them once.
-const WAIT_LIMIT: Duration = Duration::from_secs(600);
+/// How long a `wait.*` command waits: a game's first build takes many minutes.
+const WAIT_LIMIT: Duration = Duration::from_secs(1800);
+/// How often a waiting command looks again at what announces no change (a file).
+const WAIT_LOOK_EVERY: Duration = Duration::from_millis(100);
+/// How long `assert.still` watches a file.
+const STILL_FOR: Duration = Duration::from_millis(1500);
+/// How long closing the window waits for what it stops. The system ends it anyway.
+const SHUTDOWN_LIMIT: Duration = Duration::from_secs(10);
 
 /// The answer to a command.
 #[derive(Debug, Clone, Serialize)]
@@ -29,6 +39,8 @@ struct State {
     model: Model,
     /// A held job does not start (`job.hold`).
     held: bool,
+    /// Set to end the running build or game.
+    stop: Arc<AtomicBool>,
 }
 
 struct Shared {
@@ -56,6 +68,7 @@ impl Session {
         let state = State {
             model: Model::new(template),
             held: false,
+            stop: Arc::new(AtomicBool::new(false)),
         };
         Self {
             shared: Arc::new(Shared {
@@ -65,7 +78,19 @@ impl Session {
         }
     }
 
-    /// Runs one command line. Only `wait.idle` waits for a job.
+    /// Ends whatever is running and waits until it is gone: for closing the window.
+    pub fn shutdown(&self) {
+        let state = self.shared.lock();
+        state.stop.store(true, Ordering::SeqCst);
+        // A job being created cannot be stopped; it is short.
+        drop(
+            self.shared
+                .changed
+                .wait_timeout_while(state, SHUTDOWN_LIMIT, |state| state.model.busy()),
+        );
+    }
+
+    /// Runs one command line. Only the `wait.*` commands and `assert.still` take time.
     pub fn dispatch(&self, line: &str) -> Response {
         let mut pick_folder = false;
         let result = parse_command(line).and_then(|command| {
@@ -81,8 +106,29 @@ impl Session {
     }
 
     fn run(&self, command: Command) -> Result<(), ForgeError> {
-        if command == Command::WaitIdle {
-            return self.wait_idle();
+        match &command {
+            Command::WaitIdle => return self.wait_idle(),
+            Command::WaitLog(text) => {
+                return self.wait_for(&format!("the log to show `{text}`"), |model| {
+                    model
+                        .task
+                        .as_ref()
+                        .is_some_and(|task| task.log.iter().any(|line| line.contains(text)))
+                });
+            }
+            Command::WaitProgress => {
+                return self.wait_for("the build to say how far it is", |model| {
+                    model
+                        .task
+                        .as_ref()
+                        .is_some_and(|task| task.progress.is_some())
+                });
+            }
+            Command::WaitFile(path) => {
+                return self.wait_for(&format!("the file {}", path.display()), |_| path.is_file());
+            }
+            Command::AssertStill(path) => return still(path),
+            _ => {}
         }
         let mut state = self.shared.lock();
         match command {
@@ -94,7 +140,22 @@ impl Session {
             Command::ProjectName(name) => state.model.set_name(&name)?,
             Command::ProjectCreate => {
                 let job = state.model.start_create()?;
-                self.spawn(job);
+                self.spawn_create(job);
+            }
+            Command::ProjectOpen(folder) => state.model.open_project(&folder)?,
+            Command::GameBuild => {
+                let job = state.model.start_task(TaskKind::Build)?;
+                self.spawn_task(&mut state, job);
+            }
+            Command::GamePlay(kind) => {
+                let job = state.model.start_task(TaskKind::Play(kind))?;
+                self.spawn_task(&mut state, job);
+            }
+            Command::GameStop => {
+                if !state.model.busy() || state.model.creating {
+                    return Err(ForgeError::new("no build or game is running"));
+                }
+                state.stop.store(true, Ordering::SeqCst);
             }
             Command::JobHold => state.held = true,
             Command::JobRelease => {
@@ -106,7 +167,28 @@ impl Session {
         Ok(())
     }
 
-    fn spawn(&self, job: CreateJob) {
+    fn spawn_task(&self, state: &mut State, job: TaskJob) {
+        // Each task has its own flag, so that a late stop cannot reach the next one.
+        state.stop = Arc::new(AtomicBool::new(false));
+        let stop = Arc::clone(&state.stop);
+        let shared = Arc::clone(&self.shared);
+        thread::spawn(move || {
+            let mut command = String::new();
+            // A panic must not leave the window busy for ever.
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                run_task(&shared, &job, &stop, &mut command)
+            }))
+            .unwrap_or_else(|_| {
+                Err(ForgeError::new(
+                    "running the game stopped unexpectedly; this is a fault in Forge",
+                ))
+            });
+            shared.lock().model.finish_task(&command, result);
+            shared.changed.notify_all();
+        });
+    }
+
+    fn spawn_create(&self, job: CreateJob) {
         let shared = Arc::clone(&self.shared);
         thread::spawn(move || {
             drop(shared.changed.wait_while(shared.lock(), |state| state.held));
@@ -123,23 +205,88 @@ impl Session {
 
     fn wait_idle(&self) -> Result<(), ForgeError> {
         let state = self.shared.lock();
-        if state.held && state.model.busy {
+        if state.held && state.model.creating {
             return Err(ForgeError::new(
                 "the job is held; send job.release before wait.idle",
             ));
         }
-        let (_state, waited) = self
-            .shared
-            .changed
-            .wait_timeout_while(state, WAIT_LIMIT, |state| state.model.busy)
-            .unwrap_or_else(|poison| poison.into_inner());
-        if waited.timed_out() {
-            return Err(ForgeError::new(format!(
-                "still busy after {} seconds",
-                WAIT_LIMIT.as_secs()
-            )));
+        drop(state);
+        self.wait_for("everything to end", |model| !model.busy())
+    }
+
+    /// Waits until `done`. Gives up when nothing is running any more that could bring it about.
+    fn wait_for(&self, what: &str, done: impl Fn(&Model) -> bool) -> Result<(), ForgeError> {
+        let deadline = Instant::now() + WAIT_LIMIT;
+        let mut state = self.shared.lock();
+        loop {
+            let over = !state.model.busy();
+            if done(&state.model) {
+                return Ok(());
+            }
+            if over || Instant::now() > deadline {
+                return Err(ForgeError::new(format!(
+                    "waited for {what} {}; the screen shows: {}",
+                    if over {
+                        "but nothing is running"
+                    } else {
+                        "for too long"
+                    },
+                    serde_json::to_string(&view(&state.model)).unwrap_or_default()
+                )));
+            }
+            state = self
+                .shared
+                .changed
+                .wait_timeout(state, WAIT_LOOK_EVERY)
+                .unwrap_or_else(|poison| poison.into_inner())
+                .0;
         }
+    }
+}
+
+/// The steps of a task one after the other; the first that does not end well ends the task.
+/// `command` is left as the step that ran last.
+fn run_task(
+    shared: &Shared,
+    job: &TaskJob,
+    stop: &AtomicBool,
+    command: &mut String,
+) -> Result<Ending, ForgeError> {
+    if job.kind == TaskKind::Play(PlayKind::Lan) {
+        lan_tools::check(&job.folder)?;
+    }
+    let mut ending = Ending::Exited(Some(0));
+    for step in &job.steps {
+        *command = step.line();
+        ending = run_tree(&job.folder, step, stop, |line| {
+            if let Some(task) = &mut shared.lock().model.task {
+                task.take(line);
+            }
+            shared.changed.notify_all();
+        })?;
+        if ending != Ending::Exited(Some(0)) {
+            break;
+        }
+    }
+    Ok(ending)
+}
+
+fn still(path: &Path) -> Result<(), ForgeError> {
+    let size = || {
+        std::fs::metadata(path)
+            .map(|found| found.len())
+            .map_err(|error| ForgeError::new(format!("cannot look at {}: {error}", path.display())))
+    };
+    let before = size()?;
+    thread::sleep(STILL_FOR);
+    let after = size()?;
+    if before == after {
         Ok(())
+    } else {
+        Err(ForgeError::new(format!(
+            "{} is still being written ({before} then {after} bytes): its program is running",
+            path.display()
+        )))
     }
 }
 

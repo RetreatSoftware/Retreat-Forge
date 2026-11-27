@@ -37,6 +37,27 @@ pub(crate) fn check(command: &Command, view: &View) -> Result<(), ForgeError> {
             problem(view, field)?.is_none(),
             format!("no problem at `{field}`"),
         ),
+        Command::AssertTask(status) => (
+            view.task
+                .as_ref()
+                .is_some_and(|task| task.status == *status),
+            format!("the build or game to be {status:?}"),
+        ),
+        Command::AssertTaskProblem(text) => (
+            view.task
+                .as_ref()
+                .and_then(|task| task.problem.as_ref())
+                .is_some_and(|problem| problem.contains(text)),
+            format!("a failure saying `{text}`"),
+        ),
+        Command::AssertCanBuild(can) => (view.can_build == *can, format!("can_build {can}")),
+        Command::AssertCanPlay(can) => (
+            view.play
+                .iter()
+                .any(|play| play.id == "alone" && play.can_start == *can),
+            format!("playing alone to be possible: {can}"),
+        ),
+        Command::AssertCanStop(can) => (view.stop.is_some() == *can, format!("can_stop {can}")),
         _ => return Ok(()),
     };
     if holds {

@@ -11,7 +11,7 @@
     <main>
       <header>
         <h1>Retreat Forge</h1>
-        <p>Make your own arena game: choose what is in it, say where it goes, create it.</p>
+        <p>Make your own arena game: choose what is in it, say where it goes, create it, play it.</p>
       </header>
 
       <p id="failure" class="problem" role="alert" hidden></p>
@@ -19,7 +19,7 @@
       <section id="template-missing" class="card" hidden>
         <h2>The game template is missing</h2>
         <p id="template-problem" class="problem"></p>
-        <button type="button" data-command="template.load">Try again</button>
+        <button type="button" data-command="template.load" data-idle-only>Try again</button>
       </section>
 
       <div id="game">
@@ -35,7 +35,7 @@
           <div class="row">
             <input id="folder" type="text" spellcheck="false" autocomplete="off"
               placeholder="C:\Users\you\my_game" data-input="project.folder">
-            <button type="button" data-command="project.browse">Browse…</button>
+            <button type="button" data-command="project.browse" data-idle-only>Browse…</button>
           </div>
           <p id="folder-problem" class="problem" role="alert" hidden></p>
           <label for="name">Name of the game (optional: the folder's name)</label>
@@ -56,6 +56,28 @@
           </div>
         </section>
       </div>
+
+      <section id="play" class="card" hidden>
+        <h2>4. Build and play</h2>
+        <p id="project" class="path"></p>
+        <div class="actions">
+          <button id="build" type="button" data-command="game.build">Build</button>
+          <p class="hint">Makes the game ready to play. The first build takes many minutes.</p>
+        </div>
+        <div id="play-ways"></div>
+        <div id="task" class="task" hidden>
+          <div class="row spread">
+            <p id="task-message" role="status"></p>
+            <button id="stop" type="button" data-command="game.stop" hidden></button>
+          </div>
+          <progress id="progress" hidden></progress>
+          <p id="progress-text" class="hint" hidden></p>
+          <ul id="addresses"></ul>
+          <p id="certificate" class="hint" hidden>The browser warns about the certificate, which the server made itself: choose Advanced, then Proceed. Allow the app on private networks if Windows asks.</p>
+          <p id="task-problem" class="problem" role="alert" hidden></p>
+          <pre id="log" aria-label="Log" tabindex="0" hidden></pre>
+        </div>
+      </section>
     </main>
   </body>
 </html>

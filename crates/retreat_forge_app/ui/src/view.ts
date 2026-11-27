@@ -13,6 +13,22 @@ export interface Option {
   choices: Choice[];
 }
 
+export interface PlayWay {
+  id: string;
+  title: string;
+  description: string;
+  can_start: boolean;
+}
+
+export interface Task {
+  status: "running" | "succeeded" | "failed" | "stopped";
+  message: string;
+  progress: { done: number; total: number; what: string } | null;
+  addresses: string[];
+  problem: string | null;
+  log: string[];
+}
+
 export interface View {
   options: Option[];
   folder: string;
@@ -28,6 +44,12 @@ export interface View {
   can_create: boolean;
   busy: boolean;
   created: { folder: string; choices: string[] } | null;
+  project: string | null;
+  can_build: boolean;
+  play: PlayWay[];
+  /** What the stop button says; null: nothing to stop. */
+  stop: string | null;
+  task: Task | null;
 }
 
 export interface Response {

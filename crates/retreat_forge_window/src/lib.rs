@@ -8,12 +8,18 @@
 
 mod assertions;
 mod command;
+pub mod explain;
+pub mod lan_tools;
 mod model;
+pub mod output;
+mod process;
 mod script;
 mod session;
+mod task;
 mod view;
 
 pub use command::{COMMANDS, Command, CommandSpec, parse_command};
-pub use script::run_script;
+pub use script::{prepare_work, run_script};
 pub use session::{Response, Session};
-pub use view::{ChoiceView, CreatedView, OptionView, Problems, View};
+pub use task::{PlayKind, TaskKind, TaskStatus};
+pub use view::{ChoiceView, CreatedView, OptionView, PlayView, Problems, TaskView, View};

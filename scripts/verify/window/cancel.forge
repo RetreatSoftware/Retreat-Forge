@@ -1,0 +1,18 @@
+# Cancel ends the build with everything it started: Cargo, the build script and its child.
+project.open {work}/slow_game
+game.build
+wait.file {work}/slow_game/heartbeat_build.txt
+wait.file {work}/slow_game/heartbeat_build_child.txt
+wait.progress
+assert.task running
+assert.busy true
+assert.can_stop true
+snapshot building
+game.stop
+wait.idle
+assert.task stopped
+assert.can_stop false
+assert.can_build true
+assert.still {work}/slow_game/heartbeat_build.txt
+assert.still {work}/slow_game/heartbeat_build_child.txt
+snapshot cancelled

@@ -1,6 +1,7 @@
 //! The command registry: every thing the window can be asked to do, as one line of text
 //! `<id> <arguments>`. The last argument is the rest of the line, so paths may hold spaces.
 
+use crate::task::{PlayKind, TaskStatus};
 use retreat_forge::ForgeError;
 use std::path::PathBuf;
 
@@ -40,7 +41,30 @@ pub const COMMANDS: &[CommandSpec] = &[
         "ask for the folder with the system's dialog",
     ),
     spec("project.create", "", "create the game"),
+    spec(
+        "project.open",
+        "<folder>",
+        "take an existing Forge game as the current one",
+    ),
+    spec("game.build", "", "build the current game"),
+    spec("game.play", "<alone|local|lan>", "start the current game"),
+    spec(
+        "game.stop",
+        "",
+        "cancel the build or stop the game, with all it started",
+    ),
     spec("wait.idle", "", "wait until nothing is running"),
+    spec(
+        "wait.log",
+        "<text>",
+        "wait until the log of the build or game shows this",
+    ),
+    spec(
+        "wait.progress",
+        "",
+        "wait until the build says how far it is",
+    ),
+    spec("wait.file", "<path>", "wait until this file exists"),
     spec(
         "job.hold",
         "",
@@ -77,6 +101,36 @@ pub const COMMANDS: &[CommandSpec] = &[
         "<field>",
         "this field shows no problem",
     ),
+    spec(
+        "assert.task",
+        "<running|succeeded|failed|stopped>",
+        "how the build or game stands",
+    ),
+    spec(
+        "assert.task_problem",
+        "<text>",
+        "it failed for a reason with this text",
+    ),
+    spec(
+        "assert.can_build",
+        "<true|false>",
+        "Build can be pressed or not",
+    ),
+    spec(
+        "assert.can_play",
+        "<true|false>",
+        "playing alone can be started or not",
+    ),
+    spec(
+        "assert.can_stop",
+        "<true|false>",
+        "Cancel or Stop can be pressed or not",
+    ),
+    spec(
+        "assert.still",
+        "<file>",
+        "this file exists and nothing writes to it any more",
+    ),
 ];
 
 const fn spec(id: &'static str, arguments: &'static str, help: &'static str) -> CommandSpec {
@@ -96,7 +150,14 @@ pub enum Command {
     ProjectName(String),
     ProjectBrowse,
     ProjectCreate,
+    ProjectOpen(String),
+    GameBuild,
+    GamePlay(PlayKind),
+    GameStop,
     WaitIdle,
+    WaitLog(String),
+    WaitProgress,
+    WaitFile(PathBuf),
     JobHold,
     JobRelease,
     Snapshot(String),
@@ -109,6 +170,12 @@ pub enum Command {
     AssertGameName(String),
     AssertProblem { field: String, text: String },
     AssertNoProblem(String),
+    AssertTask(TaskStatus),
+    AssertTaskProblem(String),
+    AssertCanBuild(bool),
+    AssertCanPlay(bool),
+    AssertCanStop(bool),
+    AssertStill(PathBuf),
 }
 
 pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
@@ -157,7 +224,19 @@ pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
         "project.name" => Ok(Command::ProjectName(rest.to_string())),
         "project.browse" => none(Command::ProjectBrowse),
         "project.create" => none(Command::ProjectCreate),
+        "project.open" => one().map(Command::ProjectOpen),
+        "game.build" => none(Command::GameBuild),
+        // `true` is the stand-in the registry test uses for any argument.
+        "game.play" => PlayKind::ALL
+            .into_iter()
+            .find(|kind| kind.id() == rest || (rest == "true" && *kind == PlayKind::Alone))
+            .map(Command::GamePlay)
+            .ok_or_else(usage),
+        "game.stop" => none(Command::GameStop),
         "wait.idle" => none(Command::WaitIdle),
+        "wait.log" => one().map(Command::WaitLog),
+        "wait.progress" => none(Command::WaitProgress),
+        "wait.file" => one().map(|path| Command::WaitFile(path.into())),
         "job.hold" => none(Command::JobHold),
         "job.release" => none(Command::JobRelease),
         "snapshot" => one().map(Command::Snapshot),
@@ -170,6 +249,18 @@ pub fn parse_command(line: &str) -> Result<Command, ForgeError> {
         "assert.game_name" => one().map(Command::AssertGameName),
         "assert.problem" => two().map(|(field, text)| Command::AssertProblem { field, text }),
         "assert.no_problem" => one().map(Command::AssertNoProblem),
+        "assert.task" => match rest {
+            "running" | "true" => Ok(Command::AssertTask(TaskStatus::Running)),
+            "succeeded" => Ok(Command::AssertTask(TaskStatus::Succeeded)),
+            "failed" => Ok(Command::AssertTask(TaskStatus::Failed)),
+            "stopped" => Ok(Command::AssertTask(TaskStatus::Stopped)),
+            _ => Err(usage()),
+        },
+        "assert.task_problem" => one().map(Command::AssertTaskProblem),
+        "assert.can_build" => flag().map(Command::AssertCanBuild),
+        "assert.can_play" => flag().map(Command::AssertCanPlay),
+        "assert.can_stop" => flag().map(Command::AssertCanStop),
+        "assert.still" => one().map(|path| Command::AssertStill(path.into())),
         _ => Err(ForgeError::new(format!(
             "`{id}` is registered but nothing parses it; add it to parse_command"
         ))),

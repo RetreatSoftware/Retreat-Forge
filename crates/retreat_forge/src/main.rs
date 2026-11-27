@@ -1,8 +1,8 @@
 //! The `forge` command line. Everything it does is a function of the library.
 
 use retreat_forge::{
-    CreateRequest, ForgeError, PlayMode, Template, check_project, create, default_template_folder,
-    play_invocation,
+    CreateRequest, ForgeError, Invocation, PlayMode, Template, build_invocations, create,
+    default_template_folder, play_invocation,
 };
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -172,12 +172,15 @@ fn run_in(folder: &Path, tool: &str, arguments: &[&str]) -> Result<(), ForgeErro
 }
 
 fn build(folder: &Path, web: bool) -> Result<(), ForgeError> {
-    check_project(folder)?;
-    run_in(folder, "cargo", &["build", "--locked"])?;
-    if web {
-        run_in(folder, "node", &["scripts/web/build.mjs"])?;
+    for step in build_invocations(folder, web)? {
+        run_invocation(folder, &step)?;
     }
     Ok(())
+}
+
+fn run_invocation(folder: &Path, invocation: &Invocation) -> Result<(), ForgeError> {
+    let words: Vec<&str> = invocation.arguments.iter().map(String::as_str).collect();
+    run_in(folder, &invocation.program, &words)
 }
 
 /// The way to play that the flags ask for; a flag that does not belong to it is refused.
@@ -248,8 +251,7 @@ fn run(arguments: Arguments) -> Result<(), ForgeError> {
         "run" => {
             let folder = folder()?;
             let invocation = play_invocation(&folder, &play_mode(&arguments)?, cfg!(windows))?;
-            let words: Vec<&str> = invocation.arguments.iter().map(String::as_str).collect();
-            run_in(&folder, &invocation.program, &words)?;
+            run_invocation(&folder, &invocation)?;
         }
         "" | "help" | "--help" | "-h" => println!("{USAGE}"),
         other => {

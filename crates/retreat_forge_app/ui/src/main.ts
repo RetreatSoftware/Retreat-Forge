@@ -42,6 +42,7 @@ async function act(line: string): Promise<void> {
 }
 
 document.addEventListener("click", (event) => {
+  // A disabled button does not send clicks.
   const target = (event.target as Element).closest<HTMLElement>("button[data-command], input[data-command]");
   if (target?.dataset.command) void act(target.dataset.command);
 });

@@ -1,8 +1,8 @@
-# The window (Forge window task F1)
+# The window (Forge window tasks F1 and F2)
 
-The desktop window on top of the builder: choose the options, folder and name, and create the game.
-Plan: `FORGE_UI_PLAN.md` in the `Retreat` repository. Not yet here: build, play, stop, opening an
-existing project (F2, F3).
+The desktop window on top of the builder: choose the options, folder and name, create the game,
+build it, play it and stop it. Plan: `FORGE_UI_PLAN.md` in the `Retreat` repository. Not yet here:
+opening an existing project from the screen (F3; the command `project.open` already exists).
 
 ## Start it (PowerShell, from the repository root)
 
@@ -17,7 +17,7 @@ node scripts/window/start.mjs
 
 | Where | What |
 |---|---|
-| `crates/retreat_forge_window` | Everything the window does, without a window: command registry (`command.rs`), state (`model.rs`), what the screen shows (`view.rs`), jobs on their own thread (`session.rs`), command scripts (`script.rs`). |
+| `crates/retreat_forge_window` | Everything the window does, without a window: command registry (`command.rs`), state (`model.rs`), what the screen shows (`view.rs`), jobs on their own thread (`session.rs`), builds and games (`task.rs`), running and ending their processes (`process.rs`), reading their output (`output.rs`), explaining failures (`explain.rs`), browser tools needed (`lan_tools.rs`), command scripts (`script.rs`). |
 | `crates/retreat_forge_app` | The Tauri program: one call, `dispatch(line)`, plus the system's folder dialog. |
 | `crates/retreat_forge_app/ui` | The screen, plain TypeScript. It draws the `View` and decides nothing. |
 | `scripts/window/` | Start, build of the screen files, checks. |
@@ -38,8 +38,23 @@ choices and fields carry the line they send (`data-command`, `data-input`); in t
   the program (`custom-protocol`).
 - **While a job runs** the screen asks again every 200 ms; fields cannot be changed.
 - **`default-members`** keeps a plain `cargo run` meaning the command line.
+- **What runs** comes from the builder (`build_invocations`, `play_invocation`): `cargo build
+  --locked`, `cargo run --locked`, and the game's own `play.bat` and `play-lan.bat` (Windows only).
+  "Build" makes the native game; network play builds the browser version itself.
+- **Cancel, Stop and closing the window end the whole process tree**: each step runs in a Windows
+  job object (elsewhere a process group). The system also empties the job when Forge dies in any
+  other way. When a step's own program ends, what it left running is ended too.
+- **One build or game at a time.** The last 400 lines of output are kept and shown.
+- **Progress** is Cargo's own progress line, asked for with `CARGO_TERM_PROGRESS_WHEN`.
+- **Network play** is refused with the commands to run when Node, the browser target or the
+  `wasm-bindgen` version of the game's `Cargo.lock` is missing. Forge installs nothing.
 
 ## Check a change
+
+Scripts use small stand-in games (`scripts/verify/window/fixtures/`, copied into `{work}`), whose
+processes write heartbeat files: `assert.still` then proves they ended. Scripts in `windows/` need
+Windows. A change to how real games build or start also needs a created game built and played in the
+window.
 
 ```powershell
 cargo test --workspace
@@ -56,8 +71,9 @@ pictures to `target/snapshots/window/<script>/`: open them.
 node scripts/window/check.mjs --app
 ```
 
-Starts the real window (Windows), drives it through WebView2's debugging port, writes pictures and
-closes it. Not covered by any script: the folder dialog behind Browse.
+Starts the real window (Windows), drives it through WebView2's debugging port and writes pictures.
+It also closes the window, and once kills it, during a build, and checks that the build ended. Not
+covered by any script: the folder dialog behind Browse.
 
 CI runs the tests of the builder and the window logic and builds the screen on Linux, and lints the
 app on Windows. It runs neither picture check.

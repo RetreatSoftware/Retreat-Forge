@@ -2,6 +2,8 @@
 //! which options exist, what is wrong where, and which buttons can be pressed.
 
 use crate::model::{Created, Model};
+use crate::output::Progress;
+use crate::task::{PlayKind, Task, TaskKind, TaskStatus};
 use retreat_forge::{ProjectName, Template, check_folder, select};
 use serde::Serialize;
 use std::path::Path;
@@ -61,6 +63,28 @@ pub struct CreatedView {
     pub choices: Vec<String>,
 }
 
+/// A way to play, shown as a button.
+#[derive(Debug, Clone, Serialize)]
+pub struct PlayView {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    pub can_start: bool,
+}
+
+/// The running or last build or game.
+#[derive(Debug, Clone, Serialize)]
+pub struct TaskView {
+    pub status: TaskStatus,
+    pub message: &'static str,
+    /// Set while compiling.
+    pub progress: Option<Progress>,
+    /// Where browsers find the running server.
+    pub addresses: Vec<String>,
+    pub problem: Option<String>,
+    pub log: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct View {
     pub options: Vec<OptionView>,
@@ -73,6 +97,13 @@ pub struct View {
     /// A job is running; the fields cannot be changed.
     pub busy: bool,
     pub created: Option<CreatedView>,
+    /// The folder of the game that Build and Play act on.
+    pub project: Option<String>,
+    pub can_build: bool,
+    pub play: Vec<PlayView>,
+    /// What the stop button says, when there is something to stop.
+    pub stop: Option<&'static str>,
+    pub task: Option<TaskView>,
 }
 
 fn is_taken(choices: &[(String, String)], option: &str, choice: &str) -> bool {
@@ -112,7 +143,39 @@ fn created(template: &Template, made: &Created) -> CreatedView {
     }
 }
 
+fn task_view(task: &Task) -> TaskView {
+    TaskView {
+        status: task.status,
+        message: task.message(),
+        progress: task.progress.clone(),
+        addresses: task.addresses.clone(),
+        problem: task.problem.clone(),
+        log: task.log.iter().cloned().collect(),
+    }
+}
+
+/// The two ways of playing with a server are the project's Windows scripts.
+fn play_views(can_run: bool, windows: bool) -> Vec<PlayView> {
+    PlayKind::ALL
+        .into_iter()
+        .map(|kind| {
+            let here = windows || kind == PlayKind::Alone;
+            PlayView {
+                id: kind.id(),
+                title: kind.title(),
+                description: if here {
+                    kind.description()
+                } else {
+                    "Windows only for now."
+                },
+                can_start: can_run && here,
+            }
+        })
+        .collect()
+}
+
 pub(crate) fn view(model: &Model) -> View {
+    let busy = model.busy();
     let mut problems = Problems {
         create: model.create_problem.clone(),
         ..Default::default()
@@ -138,7 +201,7 @@ pub(crate) fn view(model: &Model) -> View {
         if !folder.is_absolute() {
             problems.folder =
                 Some("write the folder's full path, starting at the drive or the root".to_string());
-        } else if let (Some(template), false) = (template, model.busy) {
+        } else if let (Some(template), false) = (template, model.creating) {
             problems.folder = check_folder(folder, &template.folder)
                 .err()
                 .map(|error| error.0);
@@ -154,7 +217,7 @@ pub(crate) fn view(model: &Model) -> View {
     }
     let can_create = template.is_some()
         && has_folder
-        && !model.busy
+        && !busy
         && created.is_none()
         && problems.blocking().is_empty();
     View {
@@ -164,7 +227,25 @@ pub(crate) fn view(model: &Model) -> View {
         game_name,
         problems,
         can_create,
-        busy: model.busy,
+        busy,
         created,
+        project: model
+            .project
+            .as_ref()
+            .map(|folder| folder.display().to_string()),
+        can_build: model.project.is_some() && !busy,
+        play: play_views(model.project.is_some() && !busy, cfg!(windows)),
+        stop: model
+            .task
+            .as_ref()
+            .filter(|task| task.status == TaskStatus::Running)
+            .map(|task| {
+                if task.kind == TaskKind::Build {
+                    "Cancel"
+                } else {
+                    "Stop"
+                }
+            }),
+        task: model.task.as_ref().map(task_view),
     }
 }

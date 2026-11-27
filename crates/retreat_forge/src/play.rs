@@ -27,6 +27,20 @@ pub struct Invocation {
     pub arguments: Vec<String>,
 }
 
+impl Invocation {
+    fn new(program: &str, arguments: &[&str]) -> Self {
+        Self {
+            program: program.to_string(),
+            arguments: arguments.iter().map(|word| word.to_string()).collect(),
+        }
+    }
+
+    /// As one would type it.
+    pub fn line(&self) -> String {
+        format!("{} {}", self.program, self.arguments.join(" "))
+    }
+}
+
 /// Refuses a folder that is not a Forge project.
 pub fn check_project(folder: &Path) -> Result<(), ForgeError> {
     if folder.join(PROJECT_FILE).is_file() {
@@ -36,6 +50,16 @@ pub fn check_project(folder: &Path) -> Result<(), ForgeError> {
         "{} is not a Forge project (no {PROJECT_FILE}); make one with `forge create`",
         folder.display()
     )))
+}
+
+/// What to run, one after the other, to build the project's game; `web`: the browser version too.
+pub fn build_invocations(folder: &Path, web: bool) -> Result<Vec<Invocation>, ForgeError> {
+    check_project(folder)?;
+    let mut steps = vec![Invocation::new("cargo", &["build", "--locked"])];
+    if web {
+        steps.push(Invocation::new("node", &["scripts/web/build.mjs"]));
+    }
+    Ok(steps)
 }
 
 /// What to run for `mode`. `windows`: whether this is Windows, which the project's server scripts

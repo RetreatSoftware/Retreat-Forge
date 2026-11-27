@@ -1,0 +1,16 @@
+# Building a game: live state while it runs, the log and the end.
+assert.can_build false
+project.open {work}/tiny_game
+assert.can_build true
+assert.can_play true
+assert.can_stop false
+snapshot ready
+game.build
+assert.busy true
+assert.can_build false
+assert.can_create false
+wait.idle
+assert.task succeeded
+assert.can_build true
+assert.file {work}/tiny_game/target/debug/.cargo-lock
+snapshot built

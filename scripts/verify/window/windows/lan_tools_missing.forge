@@ -1,0 +1,7 @@
+# Without the browser tools, the window says what to run and starts nothing.
+project.open {work}/lan_game
+game.play lan
+wait.idle
+assert.task failed
+assert.task_problem cargo install wasm-bindgen-cli --version 0.0.1 --locked
+snapshot tools_missing

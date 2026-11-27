@@ -1,0 +1,9 @@
+# A build that fails says why in plain words, with the log.
+project.open {work}/broken_game
+game.build
+wait.idle
+assert.task failed
+assert.task_problem does not compile
+assert.task_problem mismatched types
+assert.can_build true
+snapshot compile_error

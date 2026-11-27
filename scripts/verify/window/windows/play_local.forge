@@ -1,0 +1,19 @@
+# Two players on this computer (Windows): Stop ends the batch file, PowerShell, the server, both
+# clients and their children.
+project.open {work}/tiny_game
+game.play local
+wait.file {work}/tiny_game/heartbeat_server.txt
+wait.file {work}/tiny_game/heartbeat_client1_child.txt
+wait.file {work}/tiny_game/heartbeat_client2_child.txt
+wait.log play: server and two clients started
+assert.task running
+snapshot playing_local
+game.stop
+wait.idle
+assert.task stopped
+assert.still {work}/tiny_game/heartbeat_server.txt
+assert.still {work}/tiny_game/heartbeat_server_child.txt
+assert.still {work}/tiny_game/heartbeat_client1.txt
+assert.still {work}/tiny_game/heartbeat_client1_child.txt
+assert.still {work}/tiny_game/heartbeat_client2.txt
+assert.still {work}/tiny_game/heartbeat_client2_child.txt

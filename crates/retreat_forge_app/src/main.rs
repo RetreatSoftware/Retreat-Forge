@@ -6,7 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use retreat_forge_window::{Response, Session};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// Off the window's thread (`async`), because `wait.idle` and the dialog wait.
@@ -30,13 +30,20 @@ fn dispatch(app: AppHandle, session: State<'_, Session>, line: String) -> Respon
 }
 
 fn main() {
-    tauri::Builder::default()
+    let session = Session::new(None);
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Session::new(None))
+        .manage(session.clone())
         .invoke_handler(tauri::generate_handler![dispatch])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .unwrap_or_else(|error| {
             eprintln!("forge-app: the window could not start: {error}");
             std::process::exit(1);
         });
+    app.run(move |_, event| {
+        // Closing the window ends the build or game it started.
+        if matches!(event, RunEvent::Exit) {
+            session.shutdown();
+        }
+    });
 }

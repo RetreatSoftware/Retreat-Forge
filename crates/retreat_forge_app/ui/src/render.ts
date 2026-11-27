@@ -1,27 +1,8 @@
 // Draws a `View`. Decides nothing: what is shown, wrong or disabled comes from the view.
 
+import { renderPlay } from "./render_play.js";
+import { element, reveal, say } from "./dom.js";
 import type { Option, View } from "./view.js";
-
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (!found) throw new Error(`index.html lacks #${id}`);
-  return found as T;
-}
-
-/** Shows or hides an element; one that appears is scrolled into view. */
-function reveal(id: string, shown: boolean): void {
-  const target = element(id);
-  const appears = target.hidden && shown;
-  target.hidden = !shown;
-  if (appears) target.scrollIntoView({ block: "nearest" });
-}
-
-/** Shows `text` in the element, or hides it when there is none. */
-function say(id: string, text: string | null): void {
-  const target = element(id);
-  target.hidden = text === null;
-  target.textContent = text ?? "";
-}
 
 /** One group of radio buttons per option, however many there are. */
 function optionGroup(option: Option): HTMLFieldSetElement {
@@ -82,7 +63,7 @@ export function render(view: View): void {
   say("folder-problem", view.problems.folder);
   say("name-problem", view.problems.name);
   say("game-name", view.game_name === null ? null : `The game will be called “${view.game_name}”.`);
-  document.querySelectorAll<HTMLButtonElement>("button[data-command]").forEach((button) => {
+  document.querySelectorAll<HTMLButtonElement>("button[data-idle-only]").forEach((button) => {
     button.disabled = view.busy;
   });
 
@@ -97,9 +78,11 @@ export function render(view: View): void {
     }),
   );
   // Last, with their text in place, so that the whole of them is scrolled into view.
-  reveal("busy", view.busy);
+  // "busy" is about creating; a build or game shows its own state below.
+  reveal("busy", view.busy && view.task?.status !== "running");
   reveal("created", view.created !== null);
   reveal("create-problem", view.problems.create !== null);
+  renderPlay(view);
 }
 
 export function showFailure(message: string | null): void {
