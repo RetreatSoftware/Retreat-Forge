@@ -47,6 +47,17 @@ TEST(TemplateSpec, a_wrong_type_names_the_key) {
         << spec.error().message;
 }
 
+TEST(TemplateSpec, cpp_directory_wins_over_the_directory_another_builder_reads) {
+    const auto spec = parse_template_spec(
+        R"({"template": "t", "modules": [], "copy": [], "options": [],
+            "optional_modules": [{"id": "loot", "directory": "src/loot", "cpp_directory": "game/loot", "requires": []}],
+            "scripts": {"directory": "s", "needs_header": "n", "without_header": "w", "cpp_prefix": "cpp_"}})",
+        "template.json");
+    ASSERT_TRUE(spec.has_value()) << spec.error().message;
+    EXPECT_EQ(spec->optional_modules.at(0).directory, "game/loot");
+    EXPECT_EQ(spec->scripts.variant_prefix, "cpp_");
+}
+
 TEST(TemplateSpec, a_setup_function_needs_its_header) {
     std::string text(retreat::forge_generator::fixture::template_json);
     const std::size_t at = text.find(R"(, "setup_header": "retreat_game_rules/inventory_setup.hpp")");

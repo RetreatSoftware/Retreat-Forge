@@ -67,6 +67,10 @@ Libraries (namespace `retreat::forge_<part>`):
 generated `optional_glue`) and `game/{coresdk,engine,modules}.pin`. A template is a generated project with every optional
 module chosen. The proof template is `forge/templates/arena_modules/`; the Arena template (task A1) follows the same shape.
 
+A template whose repository still holds the Rust game (the Arena) shares `template.json` and scripts with it: an
+optional module's `cpp_directory` is used instead of `directory`, and `scripts.cpp_prefix` makes the project take only
+the scripts, `<prefix><name>` replacing `<name>`.
+
 **Project layout** (what A1 and the Dungeon-Crawler tasks follow). The project root holds `retreat-project.json`, `README.md`,
 `CLAUDE.md`, `.gitattributes`, `.clang-format`, `.clang-tidy`, `assets/`, `scripts/` and `game/` (the C++ folder: `CMakeLists.txt`,
 `CMakePresets.json`, `vcpkg.json`, `retreat_deps.cmake`, the three pins, `app/`, `retreat_game_<part>/` libraries found by glob,
@@ -74,7 +78,8 @@ build output in `game/build/`). Every game uses the fixed names `retreat_game_<p
 (`game` is the `<repo>` token of a generated project); the executable is named after the project (`ProjectName::package`).
 `retreat_game_modules` is Forge's (it installs the modules in the resolver's order and registers `game.assert_modules`);
 `retreat_game_rules` is the template's (the game's own code): `configure_game(App&)` must insert the game's configuration
-resources, call `retreat::game_modules::install_modules(app)`, then `retreat::game_rules::configure_optional_modules(app)`.
+resources, call `retreat::game_rules::configure_optional_modules(app)` (which may add module configuration), then
+`retreat::game_modules::install_modules(app)`: modules read their configuration while they install.
 
 **Who owns a file.** Forge owns the files listed under `generated` in `retreat-project.json` (build files, scripts, module
 installer, tool configs, the engine's `vcpkg.json` renamed to the game); each has a `fnv1a64` fingerprint. Everything else comes

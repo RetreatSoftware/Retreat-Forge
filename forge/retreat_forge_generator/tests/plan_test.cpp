@@ -91,6 +91,21 @@ TEST(ProjectPlan, scripts_the_selection_cannot_run_are_left_out_with_a_runner_th
     EXPECT_FALSE(small.files.contains("scripts/verify/network/run.mjs"));
 }
 
+TEST(ProjectPlan, a_variant_script_replaces_the_shared_one_and_only_scripts_are_copied) {
+    auto input = fixture::plan_input();
+    input.spec.scripts.variant_prefix = "cpp_";
+    input.template_files["scripts/verify/cpp_match.cmds"] = "# needs: nothing\nwait 2\n";
+    input.template_files["scripts/verify/cpp_simulation/rules.cmds"] = "# needs: nothing\nwait 3\n";
+    input.template_files["scripts/verify/cpp_lists.mjs"] = "// lists\n";
+    const auto plan = plan_project(input);
+    ASSERT_TRUE(plan.has_value());
+    EXPECT_EQ(plan->files.at("scripts/verify/match.cmds"), "# needs: nothing\nwait 2\n");
+    EXPECT_EQ(plan->files.at("scripts/verify/simulation/rules.cmds"), "# needs: nothing\nwait 3\n");
+    EXPECT_FALSE(plan->files.contains("scripts/verify/cpp_match.cmds"));
+    EXPECT_FALSE(plan->files.contains("scripts/verify/cpp_lists.mjs"));
+    EXPECT_FALSE(plan->files.contains("scripts/verify/network/run.mjs"));
+}
+
 TEST(ProjectPlan, the_modules_are_installed_in_the_resolved_order_and_the_script_asserts_it) {
     const ProjectPlan plan = planned({});
     const std::string& install = plan.files.at("game/retreat_game_modules/src/install_modules.cpp");

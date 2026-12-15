@@ -97,6 +97,40 @@ namespace {
     return std::nullopt;
 }
 
+// With a variant prefix, the scripts directory gives the project only its `.cmds` files, variants taking the name of
+// what they replace (ScriptRule).
+void apply_variants(const ScriptRule& rule, FileMap& files) {
+    if (rule.variant_prefix.empty()) {
+        return;
+    }
+    const std::string inside = rule.directory + "/";
+    FileMap variants;
+    for (auto entry = files.begin(); entry != files.end();) {
+        const std::string& path = entry->first;
+        if (!path.starts_with(inside)) {
+            ++entry;
+            continue;
+        }
+        std::string plain = path;
+        const std::string marked = "/" + rule.variant_prefix;
+        for (std::size_t at = plain.find(marked, inside.size() - 1); at != std::string::npos;
+             at = plain.find(marked, at)) {
+            plain.erase(at + 1, rule.variant_prefix.size());
+        }
+        if (path.ends_with(".cmds") && plain == path) {
+            ++entry;
+            continue;
+        }
+        if (path.ends_with(".cmds")) {
+            variants.insert_or_assign(std::move(plain), std::move(entry->second));
+        }
+        entry = files.erase(entry);
+    }
+    for (auto& [path, bytes] : variants) {
+        files.insert_or_assign(path, std::move(bytes));
+    }
+}
+
 // Keeps the verify scripts this selection can run. A folder of scripts left without any loses its other files too (a
 // runner without its scripts).
 [[nodiscard]] std::expected<void, GeneratorError> keep_scripts(const PlanInput& input, FileMap& files) {
@@ -177,6 +211,7 @@ std::expected<ProjectPlan, GeneratorError> plan_project(const PlanInput& input) 
     if (auto left_out = leave_out_modules(input, files); !left_out.has_value()) {
         return std::unexpected(left_out.error());
     }
+    apply_variants(input.spec.scripts, files);
     if (auto scripts = keep_scripts(input, files); !scripts.has_value()) {
         return std::unexpected(scripts.error());
     }

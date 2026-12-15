@@ -45,6 +45,10 @@ struct ScriptRule {
     std::string directory{};
     std::string needs_header{};
     std::string without_header{};
+    // Empty: the whole directory is copied. Set, for a template whose scripts are shared with another build of the
+    // game: only `.cmds` files are copied, and `<prefix><name>` (a file or folder) replaces `<name>`, without the
+    // prefix.
+    std::string variant_prefix{};
 };
 
 struct TemplateSpec {
