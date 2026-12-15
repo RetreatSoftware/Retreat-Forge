@@ -1,0 +1,8 @@
+# needs: nothing
+# A player joins alone on the graybox arena and the shoulder camera follows: the modules respond to the commands a player's keys send.
+arena.load graybox
+spawn.solo 1
+shoulder.follow sandbox_camera
+wait 30
+snapshot proof_start
+quit

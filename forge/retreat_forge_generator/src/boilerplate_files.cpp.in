@@ -1,0 +1,14 @@
+// Generated from boilerplate_files.cpp.in by retreat_forge_generator/CMakeLists.txt out of boilerplate/. Do not edit.
+#include "retreat_forge_generator/boilerplate.hpp"
+
+#include <array>
+
+namespace retreat::forge_generator {
+
+std::span<const BoilerplateFile> boilerplate_files() {
+    static constexpr std::array<BoilerplateFile, @RETREAT_BOILERPLATE_COUNT@> files = {{
+@RETREAT_BOILERPLATE_ENTRIES@    }};
+    return files;
+}
+
+}  // namespace retreat::forge_generator

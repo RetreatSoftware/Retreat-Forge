@@ -4,3 +4,7 @@ CLAUDE.local.md
 node_modules/
 /crates/retreat_forge_app/ui/dist/
 /crates/retreat_forge_app/gen/
+
+# C++ (the migration): build folders and per-user CMake presets.
+/forge/build/
+CMakeUserPresets.json

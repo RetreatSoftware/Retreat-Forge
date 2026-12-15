@@ -1,0 +1,8 @@
+{
+  "template": "arena_modules",
+  "modules": ["arena", "health", "player_spawn", "character_movement", "third_person_camera"],
+  "copy": ["game/retreat_game_rules", "assets", "scripts/verify"],
+  "options": [],
+  "optional_modules": [],
+  "scripts": { "directory": "scripts/verify", "needs_header": "# needs: ", "without_header": "# without: " }
+}

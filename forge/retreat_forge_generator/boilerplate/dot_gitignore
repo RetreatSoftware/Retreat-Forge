@@ -1,0 +1,5 @@
+# C++ build folders (game/CMakePresets.json), machine-local preset overrides and run output.
+/game/build/
+CMakeUserPresets.json
+/target/
+CLAUDE.local.md

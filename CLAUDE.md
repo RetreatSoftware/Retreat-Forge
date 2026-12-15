@@ -42,3 +42,53 @@ Sibling repositories (cloned next to this one under `Retreat/`): `Retreat-CoreSD
 - Keep the initial implementation as simple as reasonably possible.
 - Do not modify sibling repositories from this one without being asked.
 - Write documentation and code comments in English.
+
+## C++ generator (the migration; task F1, decided 2026-12-15)
+
+The Rust builder (`crates/retreat_forge`) is frozen until cutover. Its C++ port lives in `forge/` (CMake project, presets,
+pins and shim like the other C++ repositories; `node scripts/cpp/cpp.mjs build|test <preset>`). Not ported yet (task F2): the
+window, `play`/`build`/`package` (process control), the lock file (C++ has no `Cargo.lock`).
+
+Libraries (namespace `retreat::forge_<part>`):
+
+- `retreat_forge_generator`: pure rules, also built for the web: name, template spec (`template.json`), option selection,
+  module catalog check through `retreat_manifest` and `retreat_resolver` (Retreat-Modules, fetched at `forge/modules.pin`),
+  the file plan, and the boilerplate it writes into every project (`boilerplate/`, embedded at build time; a `dot_` file
+  prefix becomes `.`, a trailing `.lf` is dropped).
+- `retreat_forge_disk` (native only): reads the template folder, fetches the three pinned checkouts with git into the same
+  per-PC folders `game/retreat_deps.cmake` uses (`C:/retreat-tools/<name>/<12 hex>`; `RETREAT_CORESDK_DIR`,
+  `RETREAT_ENGINE_DIR`, `RETREAT_MODULES_DIR` override a checkout, `RETREAT_*_CACHE` the folder), writes the project through
+  `<folder>.forge-partial`, and `update`.
+- `retreat_forge_cli`: `retreat_forge options|create|update` (template: `--template`, else `RETREAT_TEMPLATE`, else
+  `../Retreat-Arena`).
+
+**Template** = a folder with `template.json` (`modules`, `copy`, `options`, `optional_modules`, `scripts`; Rust's format plus
+`copy` and, per optional module, a project-root `directory`, `requires`, and optional `setup`/`setup_header` called from the
+generated `optional_glue`) and `game/{coresdk,engine,modules}.pin`. A template is a generated project with every optional
+module chosen. The proof template is `forge/templates/arena_modules/`; the Arena template (task A1) follows the same shape.
+
+**Project layout** (what A1 and the Dungeon-Crawler tasks follow). The project root holds `retreat-project.json`, `README.md`,
+`CLAUDE.md`, `.gitattributes`, `.clang-format`, `.clang-tidy`, `assets/`, `scripts/` and `game/` (the C++ folder: `CMakeLists.txt`,
+`CMakePresets.json`, `vcpkg.json`, `retreat_deps.cmake`, the three pins, `app/`, `retreat_game_<part>/` libraries found by glob,
+build output in `game/build/`). Every game uses the fixed names `retreat_game_<part>` and namespace `retreat::game_<part>`
+(`game` is the `<repo>` token of a generated project); the executable is named after the project (`ProjectName::package`).
+`retreat_game_modules` is Forge's (it installs the modules in the resolver's order and registers `game.assert_modules`);
+`retreat_game_rules` is the template's (the game's own code): `configure_game(App&)` must insert the game's configuration
+resources, call `retreat::game_modules::install_modules(app)`, then `retreat::game_rules::configure_optional_modules(app)`.
+
+**Who owns a file.** Forge owns the files listed under `generated` in `retreat-project.json` (build files, scripts, module
+installer, tool configs, the engine's `vcpkg.json` renamed to the game); each has a `fnv1a64` fingerprint. Everything else comes
+from the template once and is the project's. `create` refuses a non-empty folder (as the Rust builder does). `update` generates
+again over a project: it rewrites the generated files, deletes generated files that no longer exist, adds missing template
+files, never touches the project's own files, and refuses (naming the files) when a generated file was edited.
+
+**Pins.** `game/coresdk.pin` must equal the engine's `engine/coresdk.pin`, and `game/engine.pin` the engine pinned by
+`modules/engine.pin` of the pinned Retreat-Modules (modules are tested with that engine); `create` and `retreat_deps.cmake`
+both refuse a mismatch (skipped when a `RETREAT_*_DIR` override is set). Bump order: engine, then CoreSDK pin in the engine,
+then Retreat-Modules' `modules/engine.pin`, then the template's pins. The module catalog's engine API version is the engine's
+`engine/retreat_engine_api/engine_api_version.txt` (the same value `retreat::engine_api::engine_api_version_text` has).
+
+**Conventions the generator relies on.** The template's `retreat_game_rules/CMakeLists.txt` finds its sources by glob (`src/*.cpp`, `optional/*/*.cpp`), so an optional module's folder that Forge leaves out drops out of the build. Forge's own C++ files start with `// clang-format off` (the project's `format-check` must not ask to change a fingerprinted file). Every verify script ends with `quit` (a headless run without it never exits; `scripts/game.mjs` kills it after 300 s). `update` takes the pins from the project, not the template (a template bump is the project's decision), and refuses a file Forge now generates where the project has its own.
+Known gaps, not done in F1: after a module is removed `update` leaves that module's project-owned code in place; names such as `a__b` pass the check but give an invalid vcpkg name; `options` accepts `--name`/`--set` (Rust refused them).
+Proof (2026-12-15): `retreat_forge create` of `forge/templates/arena_modules/` (arena, health, player_spawn, character_movement, third_person_camera) builds natively and for the web, and `node scripts/game.mjs check --web` passes: `game.assert_modules` in the resolver's order, then a solo player on the graybox arena; pictures `modules_loaded` and `proof_start` natively and in WebGPU and WebGL2.
+The check list (`scripts/verify/all.mjs`) has no Rust `test` gate since F1: the Rust tests need the Rust-era sibling checkouts of Retreat-Arena and Retreat-Modules and fail on today's repositories (the frozen Rust manifest parser refuses `conflicts`); `fmt` and `clippy` remain.
