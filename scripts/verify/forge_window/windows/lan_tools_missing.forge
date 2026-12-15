@@ -1,0 +1,8 @@
+# Without the browser tools, the window says what to run and starts nothing. (The harness points EMSDK nowhere.)
+project.open {work}/lan_game
+game.play lan
+wait.idle
+assert.task failed
+assert.task_problem emsdk install
+assert.task_problem press Play again
+snapshot tools_missing

@@ -142,6 +142,22 @@ TEST(UpdateTest, KeepsTheUsersFilesAndAddsAChosenModule) {
     EXPECT_NE(installer.find("install_inventory"), std::string::npos);
 }
 
+TEST(UpdateTest, ReportsARemovedModulesCodeAndKeepsIt) {
+    const World world("update_removed");
+    CreateRequest request = world.request("game_e");
+    request.choices = {{"items", "inventory"}};
+    ASSERT_TRUE(create(request).has_value());
+    const fs::path code = request.folder / "game/retreat_game_rules/optional/inventory/setup.cpp";
+    write_text(code, "// changed by me\n");
+    request.choices = {{"items", "none"}};
+    const auto report = update(request);
+    ASSERT_TRUE(report.has_value()) << report.error().message;
+    ASSERT_EQ(report->left.size(), 1U);
+    EXPECT_EQ(report->left.front().module, "inventory");
+    EXPECT_EQ(report->left.front().path, "game/retreat_game_rules/optional/inventory");
+    EXPECT_EQ(read_text(code), "// changed by me\n");
+}
+
 TEST(UpdateTest, GeneratingAgainWithNothingChangedWritesNothing) {
     const World world("update_same");
     const CreateRequest request = world.request("game_d");

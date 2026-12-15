@@ -4,6 +4,7 @@
   "builtin-baseline": "ec62869cdd9f80413abb5e4c1d8b68688df932f4",
   "dependencies": [
     "gtest",
-    "nlohmann-json"
+    "nlohmann-json",
+    { "name": "webview2", "platform": "windows" }
   ]
 }

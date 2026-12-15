@@ -45,11 +45,20 @@ struct CreateRequest {
     std::vector<Choice> choices{};
 };
 
+// The game's own code of a module the project no longer has. Forge never deletes it.
+struct LeftCode {  // NOLINT(bugprone-exception-escape): the implicit constructor allocates; a failure is out of memory,
+                   // which ends the program
+    std::string module{};
+    // Path in the project (the `directory` of the optional module in template.json).
+    std::string path{};
+};
+
 // What `update` did.
 struct UpdateReport {
     std::vector<std::string> written{};
     std::vector<std::string> removed{};
     std::vector<std::string> added{};
+    std::vector<LeftCode> left{};
 };
 
 // Where the template is when nobody names one: the `RETREAT_TEMPLATE` environment variable, else the Retreat-Arena

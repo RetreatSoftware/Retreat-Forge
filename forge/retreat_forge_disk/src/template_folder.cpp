@@ -116,8 +116,7 @@ std::expected<LoadedTemplate, GeneratorError> read_template(const fs::path& fold
             return std::unexpected(collected.error());
         }
     }
-    if (const auto commit = run_program("git -C " + shell_quoted(utf8(folder)) + " rev-parse HEAD");
-        commit.has_value()) {
+    if (const auto commit = run_program("git", {"-C", utf8(folder), "rev-parse", "HEAD"}); commit.has_value()) {
         std::string trimmed = *commit;
         while (!trimmed.empty() && (trimmed.back() == '\n' || trimmed.back() == '\r')) {
             trimmed.pop_back();

@@ -1,0 +1,18 @@
+# Playing alone builds, runs, and Stop ends the game and what it started.
+project.open {work}/tiny_game
+game.play alone
+wait.file {work}/tiny_game/heartbeat_game.txt
+wait.file {work}/tiny_game/heartbeat_game_child.txt
+wait.log tiny game running as game
+assert.task running
+assert.can_play false
+assert.can_stop true
+assert.task_hint Escape releases it
+snapshot playing
+game.stop
+wait.idle
+assert.task stopped
+assert.can_play true
+assert.still {work}/tiny_game/heartbeat_game.txt
+assert.still {work}/tiny_game/heartbeat_game_child.txt
+snapshot stopped

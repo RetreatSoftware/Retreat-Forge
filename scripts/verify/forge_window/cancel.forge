@@ -1,0 +1,24 @@
+# Cancel ends the build with everything it started: the build tool and its child.
+template.load {work}/options_template
+project.open {work}/slow_game
+game.build
+wait.file {work}/slow_game/heartbeat_build.txt
+wait.file {work}/slow_game/heartbeat_build_child.txt
+wait.progress
+assert.task running
+assert.busy true
+assert.can_stop true
+assert.task_hint first build takes
+# The choices are not part of the build: they can be changed, but nothing else starts.
+option.set rockets off
+assert.choice rockets off
+assert.create_hint wait until the build or game ends
+snapshot building
+game.stop
+wait.idle
+assert.task stopped
+assert.can_stop false
+assert.can_build true
+assert.still {work}/slow_game/heartbeat_build.txt
+assert.still {work}/slow_game/heartbeat_build_child.txt
+snapshot cancelled

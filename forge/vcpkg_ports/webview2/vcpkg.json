@@ -1,0 +1,9 @@
+{
+  "name": "webview2",
+  "version": "1.0.3800.47",
+  "port-version": 100,
+  "description": "Microsoft Edge WebView2 SDK: headers and the loader DLL with its import library (Forge's overlay of the vcpkg port, whose static loader is MSVC-built and refused by CoreSDK's compiler check)",
+  "homepage": "https://docs.microsoft.com/en-us/microsoft-edge/webview2",
+  "license": "BSD-3-Clause",
+  "supports": "windows & x64"
+}

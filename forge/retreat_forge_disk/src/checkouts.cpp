@@ -8,6 +8,7 @@
 #include <iterator>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <vector>
 
 #include "native_process.hpp"
 #include "retreat_forge_disk/disk.hpp"
@@ -117,12 +118,12 @@ struct Source {
     const fs::path temporary =
         cache / std::format(".fetch-forge-{}", std::chrono::steady_clock::now().time_since_epoch().count());
     fs::create_directories(temporary, error);
-    const std::string folder_argument = shell_quoted(utf8(temporary));
-    for (const std::string& command :
-         {"git -C " + folder_argument + " init --quiet",
-          "git -C " + folder_argument + " fetch --quiet --depth 1 " + shell_quoted(pin.url) + " " + pin.commit,
-          "git -C " + folder_argument + " checkout --quiet FETCH_HEAD"}) {
-        if (const auto done = run_program(command); !done.has_value()) {
+    const std::string into = utf8(temporary);
+    for (const std::vector<std::string>& step :
+         {std::vector<std::string>{"-C", into, "init", "--quiet"},
+          std::vector<std::string>{"-C", into, "fetch", "--quiet", "--depth", "1", pin.url, pin.commit},
+          std::vector<std::string>{"-C", into, "checkout", "--quiet", "FETCH_HEAD"}}) {
+        if (const auto done = run_program("git", step); !done.has_value()) {
             fs::remove_all(temporary, error);
             return std::unexpected(io_error(
                 std::format("cannot fetch {} {} from {} (the first time needs a network connection and git):\n{}",

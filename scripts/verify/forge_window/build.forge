@@ -1,0 +1,14 @@
+# Building a game: live state while it runs, the log and the end.
+assert.can_build false
+project.open {work}/tiny_game
+assert.can_build true
+assert.can_play true
+assert.can_stop false
+snapshot ready
+game.build
+wait.idle
+assert.task succeeded
+assert.task_hint choose a way to play
+assert.can_build true
+assert.file {work}/tiny_game/game/build/native-debug/built.txt
+snapshot built

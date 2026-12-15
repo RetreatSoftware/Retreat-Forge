@@ -88,3 +88,16 @@ covered by any script: the system's folder dialog behind "Browse" and "Open a ga
 
 CI runs the tests of the builder and the window logic and builds the screen on Linux, and lints the
 app on Windows. It runs neither picture check.
+
+## The C++ window (task F2)
+
+Replaces the parts above at cutover. Same page, command ids, screen and messages; what differs:
+
+- **Start it:** `node scripts/cpp/cpp.mjs build native-debug`, then run
+  `forge/build/native-debug/retreat_forge_app/retreat_forge_app.exe` (template: `RETREAT_TEMPLATE`).
+- **Parts:** `forge/retreat_forge_window`, `forge/retreat_forge_run`, `forge/retreat_forge_app` (WebView2 host and page),
+  `forge/retreat_forge_script`. Decisions and what a project must ship: `CLAUDE.md`, "C++ generator".
+- **What runs:** `node scripts/cpp/cpp.mjs build native-debug`, `node scripts/game.mjs play`, `play-local.bat`, `play-lan.bat`,
+  `node scripts/package.mjs`. Network play is plain HTTP on the local network; Forge changes no firewall setting.
+- **Check a change:** `node scripts/cpp/cpp.mjs test native-debug`, `node scripts/window/check_cpp.mjs` and
+  `node scripts/window/check_cpp.mjs --app`; pictures in `target/snapshots/forge_window/`.

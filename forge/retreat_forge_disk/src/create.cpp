@@ -240,6 +240,18 @@ std::expected<UpdateReport, GeneratorError> update(const CreateRequest& request)
             report.added.push_back(path);
         }
     }
+    // A removed module's own code stays: name it, so the user decides what happens to it.
+    if (record.contains("modules") && record["modules"].is_array()) {
+        const nlohmann::json next = nlohmann::json::parse(plan->files.at(record_path), nullptr, false);
+        for (const auto& module : loaded->spec.optional_modules) {
+            const bool had = std::ranges::any_of(record["modules"], [&](const auto& id) { return id == module.id; });
+            const bool has = std::ranges::any_of(next["modules"], [&](const auto& id) { return id == module.id; });
+            if (had && !has && !module.directory.empty() &&
+                fs::exists(request.folder / path_from_utf8(module.directory), error)) {
+                report.left.push_back({.module = module.id, .path = module.directory});
+            }
+        }
+    }
     return report;
 }
 
