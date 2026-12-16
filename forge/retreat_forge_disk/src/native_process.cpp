@@ -1,30 +1,11 @@
 #include "native_process.hpp"
 
-#include <array>
-#include <cstdio>
+#include <atomic>
 #include <cstdlib>
 
+#include "retreat_forge_run/process.hpp"
+
 namespace retreat::forge_disk {
-namespace {
-
-#if defined(_WIN32)
-FILE* open_pipe(const char* command) {
-    FILE* pipe = _popen(command, "r");  // NOLINT(bugprone-command-processor): git needs a command line
-    return pipe;
-}
-int close_pipe(FILE* pipe) {
-    return _pclose(pipe);
-}
-#else
-FILE* open_pipe(const char* command) {
-    return popen(command, "r");
-}
-int close_pipe(FILE* pipe) {
-    return pclose(pipe);
-}
-#endif
-
-}  // namespace
 
 std::optional<std::string> environment_variable(const char* name) {
     const char* value = std::getenv(name);  // NOLINT(concurrency-mt-unsafe): read at start-up, before any thread exists
@@ -42,24 +23,18 @@ void set_environment_variable(const char* name, const char* value) {
 #endif
 }
 
-std::string shell_quoted(std::string_view text) {
-    return "\"" + std::string(text) + "\"";
-}
-
-std::expected<std::string, std::string> run_program(const std::string& command_line) {
-    const std::string with_errors = command_line + " 2>&1";
-    FILE* pipe = open_pipe(with_errors.c_str());
-    if (pipe == nullptr) {
-        return std::unexpected("cannot start `" + command_line + "`");
-    }
+std::expected<std::string, std::string> run_program(const std::string& program,
+                                                    const std::vector<std::string>& arguments) {
+    const forge_run::Invocation invocation{.program = program, .arguments = arguments};
+    const std::atomic<bool> stop{false};
     std::string output;
-    std::array<char, 4096> buffer{};
-    while (std::fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
-        output += buffer.data();
+    const auto ending =
+        forge_run::run_tree(".", invocation, stop, [&output](const std::string& line) { output += line + "\n"; });
+    if (!ending.has_value()) {
+        return std::unexpected(ending.error().message);
     }
-    const int status = close_pipe(pipe);
-    if (status != 0) {
-        return std::unexpected(output.empty() ? "`" + command_line + "` failed" : output);
+    if (!ending->succeeded()) {
+        return std::unexpected(output.empty() ? "`" + invocation.line() + "` failed" : output);
     }
     return output;
 }

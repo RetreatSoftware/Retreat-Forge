@@ -1,0 +1,22 @@
+# Creating a game (a real template and the pinned checkouts): busy while it runs, then done; the same folder cannot be
+# used twice.
+template.load {work}/arena_modules
+project.folder {work}/small game
+assert.game_name Small Game
+job.hold
+project.create
+assert.busy true
+assert.can_create false
+snapshot creating
+job.release
+wait.idle
+assert.busy false
+assert.created {work}/small game
+assert.project Small Game
+assert.file {work}/small game/retreat-project.json
+assert.file {work}/small game/game/CMakeLists.txt
+assert.no_problem folder
+assert.can_create false
+snapshot created
+project.folder {work}/another
+assert.can_create true

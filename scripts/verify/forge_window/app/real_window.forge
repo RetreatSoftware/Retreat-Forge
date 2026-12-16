@@ -1,0 +1,11 @@
+# For the real window (check.mjs --app): it starts, shows the options, answers commands and creates a game.
+assert.no_problem template
+template.load {work}/arena_modules
+project.folder {work}/window_game
+assert.can_create true
+snapshot app_chosen
+project.create
+wait.idle
+assert.created {work}/window_game
+assert.file {work}/window_game/retreat-project.json
+snapshot app_created

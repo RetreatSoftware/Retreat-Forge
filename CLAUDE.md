@@ -46,8 +46,8 @@ Sibling repositories (cloned next to this one under `Retreat/`): `Retreat-CoreSD
 ## C++ generator (the migration; task F1, decided 2026-12-15)
 
 The Rust builder (`crates/retreat_forge`) is frozen until cutover. Its C++ port lives in `forge/` (CMake project, presets,
-pins and shim like the other C++ repositories; `node scripts/cpp/cpp.mjs build|test <preset>`). Not ported yet (task F2): the
-window, `play`/`build`/`package` (process control), the lock file (C++ has no `Cargo.lock`).
+pins and shim like the other C++ repositories; `node scripts/cpp/cpp.mjs build|test <preset>`). Task F2 (2026-12-15) added
+the window, process control, `build`/`run`/`package` and the LAN tools. No lock file (C++ has no `Cargo.lock`).
 
 Libraries (namespace `retreat::forge_<part>`):
 
@@ -59,8 +59,31 @@ Libraries (namespace `retreat::forge_<part>`):
   per-PC folders `game/retreat_deps.cmake` uses (`C:/retreat-tools/<name>/<12 hex>`; `RETREAT_CORESDK_DIR`,
   `RETREAT_ENGINE_DIR`, `RETREAT_MODULES_DIR` override a checkout, `RETREAT_*_CACHE` the folder), writes the project through
   `<folder>.forge-partial`, and `update`.
-- `retreat_forge_cli`: `retreat_forge options|create|update` (template: `--template`, else `RETREAT_TEMPLATE`, else
-  `../Retreat-Arena`).
+- `retreat_forge_cli`: `retreat_forge options|create|update|build|run|package` (template: `--template`, else `RETREAT_TEMPLATE`,
+  else `../Retreat-Arena`). A flag a command does not take is refused (`options` takes only `--template`).
+- `retreat_forge_run` (native, Windows): what `build`/`run`/`package` start, and running it in a job object, so that
+  everything Forge started ends with it (stop, failure, window closed or process killed). git runs the same way, without a
+  console window.
+- `retreat_forge_window` (native): the window's state, commands and screen (same command ids and JSON as the Rust window),
+  command scripts.
+- `retreat_forge_app`: the window (`retreat_forge_app.exe`; page in `ui/`, compiled by `tools/build_ui.mjs` into `ui/`
+  beside it). `retreat_forge_script`: the same session without a window (`--serve`, `--work <folder> <script>...`).
+
+**Webview (decided 2026-12-15).** Microsoft Edge WebView2 (the system's runtime) with our own small Win32 host
+(`src/web_window.cpp`). The page sends `{id, line}` and gets `{id, response}`. vcpkg `webview2` 1.0.3800.47 through the overlay
+`vcpkg_ports/webview2`: the upstream port's static loader is MSVC-built, which CoreSDK's compiler check refuses, so the
+overlay takes the loader DLL from the same package. zserge `webview` was refused (broken for 0.12).
+
+Programs get Forge's own environment unchanged: the Rust window's removal of `CARGO*`, `RUSTUP_TOOLCHAIN` and
+`BEVY_ASSET_ROOT` is left out on purpose (no project script runs Cargo).
+
+**What a project must ship for Play and Package** (the Arena template, task A1): `scripts/game.mjs` (generated; play alone),
+`play-local.bat` (`-Port`), `play-lan.bat` (`-Port -WebPort -LanAddress`), `scripts/package.mjs` (`--out`). `play.bat` is the
+generated launcher of the alone mode, so the server scripts have their own names. A missing one is refused with its name.
+
+**Checks of the window:** `node scripts/window/check_cpp.mjs` (every script of `scripts/verify/forge_window/`, headless and on
+the real page in a browser, with pictures in `target/snapshots/forge_window/`) and `--app` (drives the real window; closes and
+kills it during a build and sees that nothing goes on). Run both after a change to the window or to process control.
 
 **Template** = a folder with `template.json` (`modules`, `copy`, `options`, `optional_modules`, `scripts`; Rust's format plus
 `copy` and, per optional module, a project-root `directory`, `requires`, and optional `setup`/`setup_header` called from the
@@ -94,6 +117,6 @@ then Retreat-Modules' `modules/engine.pin`, then the template's pins. The module
 `engine/retreat_engine_api/engine_api_version.txt` (the same value `retreat::engine_api::engine_api_version_text` has).
 
 **Conventions the generator relies on.** The template's `retreat_game_rules/CMakeLists.txt` finds its sources by glob (`src/*.cpp`, `optional/*/*.cpp`), so an optional module's folder that Forge leaves out drops out of the build. Forge's own C++ files start with `// clang-format off` (the project's `format-check` must not ask to change a fingerprinted file). Every verify script ends with `quit` (a headless run without it never exits; `scripts/game.mjs` kills it after 300 s). `update` takes the pins from the project, not the template (a template bump is the project's decision), and refuses a file Forge now generates where the project has its own.
-Known gaps, not done in F1: after a module is removed `update` leaves that module's project-owned code in place; names such as `a__b` pass the check but give an invalid vcpkg name; `options` accepts `--name`/`--set` (Rust refused them).
+After a module is removed, `update` keeps the game's own code for it and names it (`UpdateReport::left`); the build still compiles that folder, so the user moves or deletes it. A name that gives an invalid vcpkg name (`a__b`, trailing `_`, reserved names) is refused.
 Proof (2026-12-15): `retreat_forge create` of `forge/templates/arena_modules/` (arena, health, player_spawn, character_movement, third_person_camera) builds natively and for the web, and `node scripts/game.mjs check --web` passes: `game.assert_modules` in the resolver's order, then a solo player on the graybox arena; pictures `modules_loaded` and `proof_start` natively and in WebGPU and WebGL2.
 The check list (`scripts/verify/all.mjs`) has no Rust `test` gate since F1: the Rust tests need the Rust-era sibling checkouts of Retreat-Arena and Retreat-Modules and fail on today's repositories (the frozen Rust manifest parser refuses `conflicts`); `fmt` and `clippy` remain.

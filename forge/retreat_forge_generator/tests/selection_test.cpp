@@ -36,6 +36,17 @@ TEST(ProjectName, a_name_the_build_cannot_use_is_refused_with_what_to_do) {
     }
 }
 
+// The vcpkg package name is the game's name with `-` for `_` (F1 gap: `a__b` passed and broke the build).
+TEST(ProjectName, a_name_that_is_no_vcpkg_name_is_refused) {
+    for (const char* bad : {"a__b", "a  b", "a- b", "trailing_", "default", "com1", "lpt9"}) {
+        const auto name = make_project_name(bad, "x");
+        ASSERT_FALSE(name.has_value()) << bad;
+        EXPECT_NE(name.error().message.find("another name"), std::string::npos) << bad;
+    }
+    EXPECT_TRUE(make_project_name("com10", "x").has_value());
+    EXPECT_TRUE(make_project_name("a_b-c d", "x").has_value());
+}
+
 TEST(ProjectName, a_folder_without_a_name_needs_one_asked) {
     const auto name = make_project_name(std::nullopt, "");
     ASSERT_FALSE(name.has_value());

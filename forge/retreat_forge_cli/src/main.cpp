@@ -1,66 +1,48 @@
-// `retreat_forge options|create|update` (port of the generator commands of main.rs; build/run/package are F2's).
+// `retreat_forge options|create|update|build|run|package` (port of main.rs). The words are read in arguments.cpp.
+#include <atomic>
 #include <cstdio>
 #include <exception>
+#include <filesystem>
 #include <format>
 #include <string>
-#include <string_view>
 #include <vector>
 
+#include "retreat_forge_cli/arguments.hpp"
 #include "retreat_forge_disk/disk.hpp"
+#include "retreat_forge_run/process.hpp"
 
 namespace {
 
+using retreat::forge_cli::Arguments;
 using retreat::forge_disk::CreateRequest;
-
-constexpr std::string_view usage =
-    "usage:\n"
-    "  retreat_forge options [--template <folder>]\n"
-    "  retreat_forge create <folder> [--name <name>] [--set <option>=<choice>]... [--template <folder>]\n"
-    "  retreat_forge update <folder> [--name <name>] [--set <option>=<choice>]... [--template <folder>]\n";
+using retreat::forge_run::Invocation;
 
 void say(const std::string& text) {
     std::fputs(text.c_str(), stdout);
+    std::fflush(stdout);
 }
 
 void complain(const std::string& text) {
     std::fputs(text.c_str(), stderr);
 }
 
-// Reads the arguments after the command into `request`; returns an error text, empty when fine.
-[[nodiscard]] std::string read_arguments(const std::vector<std::string>& arguments, bool wants_folder,
-                                         CreateRequest& request) {
-    request.template_folder = retreat::forge_disk::default_template_folder();
-    bool have_folder = false;
-    for (std::size_t index = 0; index < arguments.size(); ++index) {
-        const std::string& argument = arguments[index];
-        const bool has_value = index + 1 < arguments.size();
-        if (argument == "--name" || argument == "--template" || argument == "--set") {
-            if (!has_value) {
-                return std::format("{} needs a value", argument);
-            }
-            const std::string& value = arguments[++index];
-            if (argument == "--name") {
-                request.name = value;
-            } else if (argument == "--template") {
-                request.template_folder = value;
-            } else {
-                const std::size_t equals = value.find('=');
-                if (equals == std::string::npos) {
-                    return std::format("--set needs option=choice, got `{}`", value);
-                }
-                request.choices.emplace_back(value.substr(0, equals), value.substr(equals + 1));
-            }
-        } else if (wants_folder && !have_folder && !argument.starts_with("--")) {
-            request.folder = argument;
-            have_folder = true;
-        } else {
-            return std::format("unexpected argument `{}`", argument);
-        }
+int fail(const std::string& problem) {
+    complain(std::format("retreat_forge: {}\n", problem));
+    return 1;
+}
+
+// Runs a tool in the project folder, showing its output. Closing this process (also Ctrl+C) ends all it started.
+int run_in(const std::filesystem::path& folder, const Invocation& invocation) {
+    const std::atomic<bool> stop{false};
+    const auto ending =
+        retreat::forge_run::run_tree(folder, invocation, stop, [](const std::string& line) { say(line + "\n"); });
+    if (!ending.has_value()) {
+        return fail(ending.error().message);
     }
-    if (wants_folder && !have_folder) {
-        return "name the project's folder";
+    if (ending->succeeded()) {
+        return 0;
     }
-    return {};
+    return fail(std::format("`{}` failed in {}; its messages are above", invocation.line(), folder.string()));
 }
 
 int print_options(const CreateRequest& request) {
@@ -78,39 +60,28 @@ int print_options(const CreateRequest& request) {
     return 0;
 }
 
-int run(int argc, char** argv) {
-    const std::vector<std::string> all(argv + 1, argv + argc);
-    if (all.empty()) {
-        complain(std::string(usage));
-        return 2;
-    }
-    const std::string& command = all.front();
-    const std::vector<std::string> rest(all.begin() + 1, all.end());
+int create_or_update(const Arguments& arguments) {
     CreateRequest request;
-    if (command != "options" && command != "create" && command != "update") {
-        complain(std::format("unknown command `{}`\n{}", command, usage));
-        return 2;
-    }
-    if (const std::string problem = read_arguments(rest, command != "options", request); !problem.empty()) {
-        complain(std::format("{}\n{}", problem, usage));
-        return 2;
-    }
-    if (command == "options") {
-        return print_options(request);
-    }
-    if (command == "create") {
+    request.template_folder = arguments.template_folder.value_or(retreat::forge_disk::default_template_folder());
+    request.folder = *arguments.folder;
+    request.name = arguments.name;
+    request.choices = arguments.choices;
+    if (arguments.command == "create") {
         const auto created = retreat::forge_disk::create(request);
         if (!created.has_value()) {
-            complain(created.error().message + "\n");
-            return 1;
+            return fail(created.error().message);
         }
-        say(std::format("created {}\n", request.folder.generic_string()));
+        std::string chosen;
+        for (const auto& [option, choice] : created->choices) {
+            chosen += std::format("{}{}={}", chosen.empty() ? "" : ", ", option, choice);
+        }
+        say(std::format("Created {} ({}).\nNext: retreat_forge build {}\n", request.folder.string(), chosen,
+                        request.folder.string()));
         return 0;
     }
     const auto updated = retreat::forge_disk::update(request);
     if (!updated.has_value()) {
-        complain(updated.error().message + "\n");
-        return 1;
+        return fail(updated.error().message);
     }
     for (const std::string& path : updated->written) {
         say(std::format("wrote {}\n", path));
@@ -121,7 +92,70 @@ int run(int argc, char** argv) {
     for (const std::string& path : updated->added) {
         say(std::format("added {}\n", path));
     }
+    for (const auto& left : updated->left) {
+        say(std::format(
+            "kept {}: your code for the module `{}`, which the game no longer has. The build still compiles it and "
+            "may fail; move or delete it.\n",
+            left.path, left.module));
+    }
     return 0;
+}
+
+int project_command(const Arguments& arguments) {
+    const std::filesystem::path& folder = *arguments.folder;
+#ifdef _WIN32
+    constexpr bool windows = true;
+#else
+    constexpr bool windows = false;
+#endif
+    if (arguments.command == "build") {
+        const auto steps = retreat::forge_run::build_invocations(folder, arguments.web);
+        if (!steps.has_value()) {
+            return fail(steps.error().message);
+        }
+        for (const Invocation& step : *steps) {
+            if (const int code = run_in(folder, step); code != 0) {
+                return code;
+            }
+        }
+        say(std::format("Built. To play: retreat_forge run {}\n", folder.string()));
+        return 0;
+    }
+    if (arguments.command == "run") {
+        const auto mode = retreat::forge_cli::play_mode(arguments);
+        if (!mode.has_value()) {
+            return fail(mode.error());
+        }
+        const auto invocation = retreat::forge_run::play_invocation(folder, *mode, windows);
+        return invocation.has_value() ? run_in(folder, *invocation) : fail(invocation.error().message);
+    }
+    const auto invocation = retreat::forge_run::package_invocation(folder, arguments.out, windows);
+    return invocation.has_value() ? run_in(folder, *invocation) : fail(invocation.error().message);
+}
+
+int run(int argc, char** argv) {
+    const auto arguments = retreat::forge_cli::parse_arguments({argv + 1, argv + argc});
+    if (!arguments.has_value()) {
+        return fail(arguments.error());
+    }
+    const std::string& command = arguments->command;
+    if (command.empty() || command == "help" || command == "--help" || command == "-h") {
+        say(std::string(retreat::forge_cli::usage));
+        return 0;
+    }
+    if (command == "options") {
+        CreateRequest request;
+        request.template_folder = arguments->template_folder.value_or(retreat::forge_disk::default_template_folder());
+        return print_options(request);
+    }
+    const bool makes = command == "create" || command == "update";
+    if (!makes && command != "build" && command != "run" && command != "package") {
+        return fail(std::format("there is no command `{}`\n\n{}", command, retreat::forge_cli::usage));
+    }
+    if (!arguments->folder.has_value()) {
+        return fail(std::format("name the project's folder\n\n{}", retreat::forge_cli::usage));
+    }
+    return makes ? create_or_update(*arguments) : project_command(*arguments);
 }
 
 }  // namespace

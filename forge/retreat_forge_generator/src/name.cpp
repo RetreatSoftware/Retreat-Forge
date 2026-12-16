@@ -70,7 +70,19 @@ std::expected<ProjectName, GeneratorError> make_project_name(std::optional<std::
                         "`_` (at most 50); give the game another name",
                         text)});
     }
-    if (std::ranges::find(taken_names, package) != taken_names.end() || package.starts_with("retreat_")) {
+    // The name is also the game's vcpkg package name (`_` as `-`), which cannot start or end with `-` or have two in a
+    // row, and cannot be a Windows device name or `default`.
+    if (package.back() == '_' || package.find("__") != std::string::npos) {
+        return std::unexpected(GeneratorError{
+            GeneratorErrorCode::InvalidRequest,
+            std::format("`{}` cannot name a game: two `_`, `-` or spaces in a row, or one at the end, give a name the "
+                        "build tools refuse; give the game another name",
+                        text)});
+    }
+    const bool device_port =
+        package.size() == 4 && (package.starts_with("com") || package.starts_with("lpt")) && is_digit(package.back());
+    if (std::ranges::find(taken_names, package) != taken_names.end() || package.starts_with("retreat_") ||
+        package == "default" || device_port) {
         return std::unexpected(GeneratorError{
             GeneratorErrorCode::InvalidRequest,
             std::format("`{}` is a name the game's own building blocks use; give the game another name", package)});

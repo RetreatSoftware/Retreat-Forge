@@ -1,0 +1,7 @@
+# Leaves a build running: the check then closes the real window and sees that everything ends.
+project.open {work}/slow_game
+game.build
+wait.file {work}/slow_game/heartbeat_build.txt
+wait.file {work}/slow_game/heartbeat_build_child.txt
+wait.progress
+snapshot app_building

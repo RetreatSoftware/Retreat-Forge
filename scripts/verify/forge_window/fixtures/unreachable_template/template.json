@@ -1,0 +1,54 @@
+{
+  "template": "options_only",
+  "modules": [
+    "arena"
+  ],
+  "copy": [],
+  "options": [
+    {
+      "id": "rockets",
+      "title": "Rockets",
+      "default": "on",
+      "choices": [
+        {
+          "id": "on",
+          "title": "A rocket launcher beside the rifle",
+          "modules": []
+        },
+        {
+          "id": "off",
+          "title": "The rifle only",
+          "modules": []
+        }
+      ]
+    },
+    {
+      "id": "items",
+      "title": "Items",
+      "default": "loot",
+      "choices": [
+        {
+          "id": "none",
+          "title": "Nothing is carried; ammunition has no end",
+          "modules": []
+        },
+        {
+          "id": "inventory",
+          "title": "Limited reserve ammunition and health kits",
+          "modules": []
+        },
+        {
+          "id": "loot",
+          "title": "Inventory, with pickups on the map and drops from the dead",
+          "modules": []
+        }
+      ]
+    }
+  ],
+  "optional_modules": [],
+  "scripts": {
+    "directory": "scripts/verify",
+    "needs_header": "# needs: ",
+    "without_header": "# without: "
+  }
+}

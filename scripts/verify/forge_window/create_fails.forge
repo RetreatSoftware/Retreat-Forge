@@ -1,0 +1,13 @@
+# A creation that fails says why beside Create, writes nothing and can be tried again (the template pins a repository that
+# is not there).
+template.load {work}/unreachable_template
+project.folder {work}/fox_game
+assert.can_create true
+project.create
+wait.idle
+assert.busy false
+assert.problem create cannot fetch
+assert.can_create true
+snapshot create_failed
+project.name
+assert.no_problem create
