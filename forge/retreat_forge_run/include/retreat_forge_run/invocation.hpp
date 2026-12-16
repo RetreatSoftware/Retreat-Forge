@@ -3,8 +3,8 @@
 // way without Forge.
 //
 // What runs (decided 2026-12-15, task F2; the C++ game has no Cargo):
-//   build    `node scripts/cpp/cpp.mjs build native-debug` (and `web-dev` for the browser version)
-//   alone    `node scripts/game.mjs play [-- <game arguments>]`   (builds first, then starts the window)
+//   build    `node scripts/cpp/cpp.mjs build native-release` (and `web-release` for the browser version), the builds
+//   Play starts alone    `node scripts/game.mjs play [-- <game arguments>]`   (builds first, then starts the window)
 //   local    the project's `play-local.bat`   (Windows; a server and two game windows; options -Port)
 //   lan      the project's `play-lan.bat`     (Windows; serves the browser game; -Port -WebPort -LanAddress)
 //   package  `node scripts/package.mjs [--out <folder>]` (Windows)

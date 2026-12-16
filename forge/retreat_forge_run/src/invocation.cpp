@@ -53,9 +53,10 @@ std::expected<std::vector<Invocation>, GeneratorError> build_invocations(const s
             std::format("the project has no {} any more; create the game again with this Forge", build_script));
     }
     std::vector<Invocation> steps;
-    steps.push_back(Invocation{.program = "node", .arguments = {std::string(build_script), "build", "native-debug"}});
+    steps.push_back(Invocation{.program = "node", .arguments = {std::string(build_script), "build", "native-release"}});
     if (web) {
-        steps.push_back(Invocation{.program = "node", .arguments = {std::string(build_script), "build", "web-dev"}});
+        steps.push_back(
+            Invocation{.program = "node", .arguments = {std::string(build_script), "build", "web-release"}});
     }
     return steps;
 }

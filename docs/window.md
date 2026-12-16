@@ -97,7 +97,7 @@ Replaces the parts above at cutover. Same page, command ids, screen and messages
   `forge/build/native-debug/retreat_forge_app/retreat_forge_app.exe` (template: `RETREAT_TEMPLATE`).
 - **Parts:** `forge/retreat_forge_window`, `forge/retreat_forge_run`, `forge/retreat_forge_app` (WebView2 host and page),
   `forge/retreat_forge_script`. Decisions and what a project must ship: `CLAUDE.md`, "C++ generator".
-- **What runs:** `node scripts/cpp/cpp.mjs build native-debug`, `node scripts/game.mjs play`, `play-local.bat`, `play-lan.bat`,
+- **What runs:** `node scripts/cpp/cpp.mjs build native-release` (and `web-release`), `node scripts/game.mjs play`, `play-local.bat`, `play-lan.bat`,
   `node scripts/package.mjs`. Network play is plain HTTP on the local network; Forge changes no firewall setting.
 - **Check a change:** `node scripts/cpp/cpp.mjs test native-debug`, `node scripts/window/check_cpp.mjs` and
   `node scripts/window/check_cpp.mjs --app`; pictures in `target/snapshots/forge_window/`.

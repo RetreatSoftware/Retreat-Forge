@@ -40,11 +40,11 @@ TEST(Invocation, BuildRunsTheBuildToolAndTheWebBuildOnRequest) {
     const auto native = build_invocations(project.path(), false);
     ASSERT_TRUE(native.has_value());
     ASSERT_EQ(native->size(), 1U);
-    EXPECT_EQ(native->front().line(), "node scripts/cpp/cpp.mjs build native-debug");
+    EXPECT_EQ(native->front().line(), "node scripts/cpp/cpp.mjs build native-release");
     const auto both = build_invocations(project.path(), true);
     ASSERT_TRUE(both.has_value());
     ASSERT_EQ(both->size(), 2U);
-    EXPECT_EQ(both->back().line(), "node scripts/cpp/cpp.mjs build web-dev");
+    EXPECT_EQ(both->back().line(), "node scripts/cpp/cpp.mjs build web-release");
 }
 
 TEST(Invocation, LocalAndLanStartTheProjectsOwnScripts) {

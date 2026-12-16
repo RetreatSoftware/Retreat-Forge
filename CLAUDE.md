@@ -124,5 +124,9 @@ The check list (`scripts/verify/all.mjs`) has no Rust `test` gate since F1: the 
 - **Launchers and packaging** (task A1, 2026-12-15): every project gets `play-local.bat` (-Port, -ClientCount, default 2),
   `play-lan.bat` (-Port, -WebPort, -LanAddress) and `scripts/package.mjs` (--out), beside `play.bat`; the logic is
   `scripts/game.mjs local|lan` with `scripts/game_lib.mjs`. The window reads the lines `game: <program>.exe ...` (the game
-  is up), `retreat-web: players open ...` and `package: folder:` / `package: done:`. The package's web build is not
-  precompressed (the C++ server does not serve `.br`). Run on a real Arena project from the window on 2026-12-15.
+  is up), `retreat-web: players open ...` and `package: folder:` / `package: done:`. Run on a real Arena project from the
+  window on 2026-12-15.
+- **Play runs the release builds** (task A2, 2026-12-16): `game.mjs play|local|lan` and the window's build step use
+  `native-release` and, for the page, `web-release` (`target/web_play`); `check` stays on the debug builds. A real press
+  lasts whole frames, so a debug build's slow frames stretched one click over two or three shots (engine `CLAUDE.md`,
+  "C++ input"). The package's web build is compressed by the engine's `build_web.mjs` and served compressed.
