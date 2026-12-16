@@ -56,12 +56,28 @@ TEST(ProjectPlan, every_selection_has_only_its_modules_and_the_same_files_every_
                 << module.id;
         }
         // The Forge-owned files are always there.
-        for (const char* path :
-             {".gitattributes", ".gitignore", ".clang-format", ".clang-tidy", "play.bat", "scripts/cpp/cpp.mjs",
-              "scripts/game.mjs", "game/CMakeLists.txt", "game/CMakePresets.json", "game/retreat_deps.cmake",
-              "game/vcpkg.json", "game/app/main.cpp", "game/app/CMakeLists.txt",
-              "game/retreat_game_modules/CMakeLists.txt", "scripts/verify/modules_loaded.cmds", "README.md",
-              "CLAUDE.md", "retreat-project.json"}) {
+        for (const char* path : {".gitattributes",
+                                 ".gitignore",
+                                 ".clang-format",
+                                 ".clang-tidy",
+                                 "play.bat",
+                                 "scripts/cpp/cpp.mjs",
+                                 "scripts/game.mjs",
+                                 "scripts/game_lib.mjs",
+                                 "scripts/package.mjs",
+                                 "play-local.bat",
+                                 "play-lan.bat",
+                                 "game/CMakeLists.txt",
+                                 "game/CMakePresets.json",
+                                 "game/retreat_deps.cmake",
+                                 "game/vcpkg.json",
+                                 "game/app/main.cpp",
+                                 "game/app/CMakeLists.txt",
+                                 "game/retreat_game_modules/CMakeLists.txt",
+                                 "scripts/verify/modules_loaded.cmds",
+                                 "README.md",
+                                 "CLAUDE.md",
+                                 "retreat-project.json"}) {
             EXPECT_TRUE(plan.files.contains(path)) << path;
         }
     }
@@ -160,7 +176,9 @@ TEST(ProjectPlan, the_name_replaces_the_tokens_and_binary_files_stay_as_they_are
 
 TEST(ProjectPlan, batch_files_have_crlf_and_the_rest_lf) {
     const ProjectPlan plan = planned({});
-    EXPECT_TRUE(contains(plan.files.at("play.bat"), "\r\n"));
+    for (const char* launcher : {"play.bat", "play-local.bat", "play-lan.bat"}) {
+        EXPECT_TRUE(contains(plan.files.at(launcher), "\r\n")) << launcher;
+    }
     EXPECT_FALSE(contains(plan.files.at("scripts/game.mjs"), "\r"));
     EXPECT_FALSE(contains(plan.files.at("game/app/main.cpp"), "\r"));
 }

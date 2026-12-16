@@ -3,3 +3,4 @@
 CMakeUserPresets.json
 /target/
 CLAUDE.local.md
+/dist*/

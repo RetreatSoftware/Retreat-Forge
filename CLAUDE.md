@@ -120,3 +120,9 @@ then Retreat-Modules' `modules/engine.pin`, then the template's pins. The module
 After a module is removed, `update` keeps the game's own code for it and names it (`UpdateReport::left`); the build still compiles that folder, so the user moves or deletes it. A name that gives an invalid vcpkg name (`a__b`, trailing `_`, reserved names) is refused.
 Proof (2026-12-15): `retreat_forge create` of `forge/templates/arena_modules/` (arena, health, player_spawn, character_movement, third_person_camera) builds natively and for the web, and `node scripts/game.mjs check --web` passes: `game.assert_modules` in the resolver's order, then a solo player on the graybox arena; pictures `modules_loaded` and `proof_start` natively and in WebGPU and WebGL2.
 The check list (`scripts/verify/all.mjs`) has no Rust `test` gate since F1: the Rust tests need the Rust-era sibling checkouts of Retreat-Arena and Retreat-Modules and fail on today's repositories (the frozen Rust manifest parser refuses `conflicts`); `fmt` and `clippy` remain.
+
+- **Launchers and packaging** (task A1, 2026-12-15): every project gets `play-local.bat` (-Port, -ClientCount, default 2),
+  `play-lan.bat` (-Port, -WebPort, -LanAddress) and `scripts/package.mjs` (--out), beside `play.bat`; the logic is
+  `scripts/game.mjs local|lan` with `scripts/game_lib.mjs`. The window reads the lines `game: <program>.exe ...` (the game
+  is up), `retreat-web: players open ...` and `package: folder:` / `package: done:`. The package's web build is not
+  precompressed (the C++ server does not serve `.br`). Run on a real Arena project from the window on 2026-12-15.
