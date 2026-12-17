@@ -10,6 +10,7 @@
 #include <functional>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "assertions.hpp"
@@ -76,8 +77,11 @@ struct Session::Shared {
     std::shared_ptr<std::atomic<bool>> stop = std::make_shared<std::atomic<bool>>(false);
     // The thread of the last job (one runs at a time); joined when the next starts or the state goes.
     std::vector<std::jthread> jobs{};
+    // Runs each step of a build or game.
+    StepRunner run_step;
 
-    explicit Shared(const std::optional<std::filesystem::path>& template_folder) : model(template_folder) {}
+    Shared(const std::optional<std::filesystem::path>& template_folder, StepRunner runner)
+        : model(template_folder), run_step(std::move(runner)) {}
 };
 
 namespace {
@@ -98,7 +102,7 @@ using Shared = Session::Shared;
     forge_run::Ending ending{.kind = forge_run::Ending::Kind::Exited, .code = 0};
     for (const forge_run::Invocation& step : job.steps) {
         command = step.line();
-        auto ran = forge_run::run_tree(job.folder, step, stop, [&shared](const std::string& line) {
+        auto ran = shared.run_step(job.folder, step, stop, [&shared](const std::string& line) {
             {
                 const std::scoped_lock held(shared.lock);
                 if (shared.model.task.has_value()) {
@@ -291,6 +295,7 @@ void spawn_create(Shared& shared, CreateJob job) {
                 return refuse("no build or game is running");
             }
             shared.stop->store(true);
+            shared.stop->notify_all();
             return {};
         case CommandId::JobHold:
             shared.held = true;
@@ -306,8 +311,8 @@ void spawn_create(Shared& shared, CreateJob job) {
 
 }  // namespace
 
-Session::Session(const std::optional<std::filesystem::path>& template_folder)
-    : shared_(std::make_shared<Shared>(template_folder)) {}
+Session::Session(const std::optional<std::filesystem::path>& template_folder, StepRunner run_step)
+    : shared_(std::make_shared<Shared>(template_folder, std::move(run_step))) {}
 
 Session::~Session() {
     shutdown();
@@ -327,6 +332,7 @@ Session::~Session() {
 void Session::shutdown() {
     std::unique_lock held(shared_->lock);
     shared_->stop->store(true);
+    shared_->stop->notify_all();
     shared_->closing = true;
     shared_->changed.notify_all();
     // A job being created cannot be stopped; it is short.

@@ -1,4 +1,5 @@
 # Cancel ends the build with everything it started: the build tool and its child.
+# unit-test-skip: real build processes and `assert.still` (seconds); window part in running_test.cpp `Running.CancelEndsTheBuildAndTheWindowSaysSo`, tree ending in retreat_forge_run's RunTree tests
 template.load {work}/options_template
 project.open {work}/slow_game
 game.build

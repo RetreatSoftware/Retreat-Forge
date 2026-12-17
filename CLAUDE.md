@@ -130,3 +130,37 @@ The check list (`scripts/verify/all.mjs`) has no Rust `test` gate since F1: the 
   `native-release` and, for the page, `web-release` (`target/web_play`); `check` stays on the debug builds. A real press
   lasts whole frames, so a debug build's slow frames stretched one click over two or three shots (engine `CLAUDE.md`,
   "C++ input"). The package's web build is compressed by the engine's `build_web.mjs` and served compressed.
+
+## Fast tests (task Q4a, 2026-12-17)
+
+Every C++ test runs in at most 0.1 s (root `CLAUDE.md`, "Working rules"). Before: 11 tests over it, 26 s in all (the window
+scripts 21 s); after: none over, about 1.2 s.
+
+- **Process tests** (`retreat_forge_run`): the stand-in game is the native `retreat_forge_run_tree`
+  (`tests/fixtures/tree.cpp`, not Node): it starts a child and each holds a named mutex, gone once its process ended.
+  `run_tree` ends a job by waiting for each of its processes (the job's active count drops a moment before a process
+  has closed its files and mutexes) and looks every 1 ms, not 50.
+- **Templates outside git start no git:** `read_template` asks `git rev-parse` only where a `.git` is in the folder or
+  above it, or `GIT_DIR` is set (git could find nothing else). `write_project` makes each folder once.
+- **Seams for tests (defaults unchanged):** `Session(template, run_step)` takes what runs a build or game step
+  (`forge_run::run_tree`); `forge_disk::set_program_stand_in` replaces the programs (git) the disk side starts.
+- **Window scripts in the unit test** (`script_test.cpp`): one test per `.forge` script; only the fixture games a script
+  names are copied; `{work}/arena_modules` is a small fake template with fake checkouts
+  (`retreat_forge_disk/tests/fake_checkouts.hpp`, shared with the disk tests); git is the stand-in, which fails as
+  without a network. A script whose `# unit-test-skip: <why>` line says it needs real processes and waits of seconds
+  is skipped there; its window part is a `Running.*` test (`running_test.cpp`, a stand-in step that runs until it is
+  stopped). Every script still runs unchanged, with real processes and the real template, in
+  `scripts/window/check_cpp.mjs` (a tool).
+
+### Rules without a fast test
+
+Run `node scripts/window/check_cpp.mjs` by hand when touching what they cover.
+
+- `cancel.forge`, `play_alone.forge`, `windows/play_local.forge` with real processes: the real build, game and
+  `play-local.bat` trees (Node children started with `start /b`) are all ended by Stop. Covered fast: ending a native
+  process tree (`RunTree.*`) and the window's states (`Running.*`).
+- Creating a game in the window from the real `forge/templates/arena_modules` with the real pinned checkouts
+  (`create.forge`, `open.forge`, `problems.forge` used them; now a fake template). Covered fast: `create`/`update`
+  against fakes (`CreateTest.*`, `UpdateTest.*`) and the generator's plan tests.
+- `create_fails.forge` with a real `git fetch` of a missing repository: the message now comes from the git stand-in's
+  failure through the same `cannot fetch` code.

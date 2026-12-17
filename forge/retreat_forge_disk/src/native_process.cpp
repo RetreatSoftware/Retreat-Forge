@@ -3,9 +3,20 @@
 #include <atomic>
 #include <cstdlib>
 
+#include "retreat_forge_disk/disk.hpp"
 #include "retreat_forge_run/process.hpp"
 
 namespace retreat::forge_disk {
+namespace {
+
+// Set by tests only (set_program_stand_in); read when a program is started.
+std::atomic<ProgramStandIn> program_stand_in{nullptr};
+
+}  // namespace
+
+void set_program_stand_in(ProgramStandIn stand_in) {
+    program_stand_in.store(stand_in);
+}
 
 std::optional<std::string> environment_variable(const char* name) {
     const char* value = std::getenv(name);  // NOLINT(concurrency-mt-unsafe): read at start-up, before any thread exists
@@ -25,6 +36,9 @@ void set_environment_variable(const char* name, const char* value) {
 
 std::expected<std::string, std::string> run_program(const std::string& program,
                                                     const std::vector<std::string>& arguments) {
+    if (const ProgramStandIn stand_in = program_stand_in.load(); stand_in != nullptr) {
+        return stand_in(program, arguments);
+    }
     const forge_run::Invocation invocation{.program = program, .arguments = arguments};
     const std::atomic<bool> stop{false};
     std::string output;

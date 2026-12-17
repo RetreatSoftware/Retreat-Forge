@@ -1,4 +1,5 @@
 # Playing alone builds, runs, and Stop ends the game and what it started.
+# unit-test-skip: a real game process tree and `assert.still` (seconds); window part in running_test.cpp `Running.StopEndsAGamePlayedAlone`, tree ending in retreat_forge_run's RunTree tests
 project.open {work}/tiny_game
 game.play alone
 wait.file {work}/tiny_game/heartbeat_game.txt

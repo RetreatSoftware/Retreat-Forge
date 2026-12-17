@@ -5,8 +5,10 @@
 
 #include <filesystem>
 #include <format>
+#include <memory>
 #include <nlohmann/json.hpp>
 
+#include "fake_checkouts.hpp"
 #include "native_process.hpp"
 #include "retreat_forge_disk/disk.hpp"
 #include "scratch.hpp"
@@ -15,59 +17,16 @@ namespace retreat::forge_disk {
 namespace {
 namespace fs = std::filesystem;
 
-std::string manifest_text(const std::string& id) {
-    return std::format(
-        R"({{ "manifest_version": 1, "id": "{0}", "display_name": "The {0} module", "summary": "Does {0}.",
-            "plugin": "retreat::modules_{0}::install_{0}", "commands": ["{0}.run"], "requires": [],
-            "engine_api": "0.1", "targets": ["native", "wasm"] }})",
-        id);
-}
-
-constexpr std::string_view template_json = R"({
-  "template": "proof",
-  "modules": ["arena", "health"],
-  "copy": ["game/retreat_game_rules", "assets", "scripts/verify"],
-  "options": [
-    { "id": "items", "title": "Items", "default": "none",
-      "choices": [
-        { "id": "none", "title": "Nothing", "modules": [] },
-        { "id": "inventory", "title": "Inventory", "modules": ["inventory"] } ] }
-  ],
-  "optional_modules": [
-    { "id": "inventory", "directory": "game/retreat_game_rules/optional/inventory", "requires": [] }
-  ],
-  "scripts": { "directory": "scripts/verify", "needs_header": "# needs: ", "without_header": "# without: " }
-})";
-
 // Fake template and checkouts; points the three override variables at them.
 struct World {
     explicit World(const std::string& name) : scratch(name) {
         const fs::path root = scratch.path();
         tmpl = root / "template";
-        write_text(tmpl / "template.json", std::string(template_json));
-        for (const char* pin : {"coresdk", "engine", "modules"}) {
-            write_text(tmpl / "game" / (std::string(pin) + ".pin"),
-                       std::format("url https://example.com/{}.git\ncommit {}\n", pin, std::string(40, 'a')));
-        }
-        write_text(tmpl / "game/retreat_game_rules/CMakeLists.txt", "# rules\n");
-        write_text(tmpl / "game/retreat_game_rules/optional/inventory/setup.cpp", "// inventory\n");
-        write_text(tmpl / "assets/README.md", "assets\n");
-        write_text(tmpl / "scripts/verify/play.cmds", "# needs: nothing\nwait 1\n");
-        write_text(root / "coresdk/cpp/tools/cpp.mjs", "//\n");
-        write_text(root / "coresdk/cpp/.clang-format", "BasedOnStyle: LLVM\n");
-        write_text(root / "coresdk/cpp/.clang-tidy", "Checks: '-*'\n");
-        write_text(root / "engine/engine/CMakeLists.txt", "#\n");
-        write_text(root / "engine/engine/vcpkg.json", R"({ "name": "retreat-engine", "dependencies": ["gtest"] })");
-        write_text(root / "engine/engine/retreat_engine_api/engine_api_version.txt", "0.1.0\n");
-        write_text(root / "modules/modules/retreat_gameplay_api/CMakeLists.txt", "#\n");
-        for (const char* id : {"arena", "health", "inventory"}) {
-            const fs::path folder = root / "modules/modules" / (std::string("retreat_module_") + id);
-            write_text(folder / "module.json", manifest_text(id));
-            write_text(folder / "CMakeLists.txt", "#\n");
-        }
-        set_environment_variable("RETREAT_CORESDK_DIR", (root / "coresdk").generic_string().c_str());
-        set_environment_variable("RETREAT_ENGINE_DIR", (root / "engine").generic_string().c_str());
-        set_environment_variable("RETREAT_MODULES_DIR", (root / "modules").generic_string().c_str());
+        forge_disk_fake::write_fake_template(tmpl);
+        const forge_disk_fake::FakeCheckouts checkouts = forge_disk_fake::write_fake_checkouts(root);
+        set_environment_variable("RETREAT_CORESDK_DIR", checkouts.coresdk.generic_string().c_str());
+        set_environment_variable("RETREAT_ENGINE_DIR", checkouts.engine.generic_string().c_str());
+        set_environment_variable("RETREAT_MODULES_DIR", checkouts.modules.generic_string().c_str());
     }
 
     [[nodiscard]] CreateRequest request(const std::string& folder_name) const {
@@ -81,9 +40,29 @@ struct World {
     fs::path tmpl;
 };
 
-TEST(CreateTest, WritesAProjectWithItsRecordAndModuleInstaller) {
-    const World world("create");
-    const CreateRequest request = world.request("my_game");
+// One fake template and set of checkouts for every test of a suite, made once (writing them is about 25 ms):
+// `create` and `update` only read them, and each test writes its own project folder (a name no other test uses) under
+// `out/`, so no test sees what another wrote.
+class DiskWorld : public ::testing::Test {
+protected:
+    static void SetUpTestSuite() {
+        world_ = std::make_unique<World>("create_update");
+    }
+    static void TearDownTestSuite() {
+        world_.reset();
+    }
+    [[nodiscard]] static const World& world() {
+        return *world_;
+    }
+
+private:
+    static inline std::unique_ptr<World> world_{};
+};
+using CreateTest = DiskWorld;
+using UpdateTest = DiskWorld;
+
+TEST_F(CreateTest, WritesAProjectWithItsRecordAndModuleInstaller) {
+    const CreateRequest request = world().request("my_game");
     ASSERT_TRUE(create(request).has_value());
     EXPECT_TRUE(fs::exists(request.folder / "retreat-project.json"));
     EXPECT_TRUE(fs::exists(request.folder / "game/retreat_game_modules/src/install_modules.cpp"));
@@ -94,10 +73,9 @@ TEST(CreateTest, WritesAProjectWithItsRecordAndModuleInstaller) {
     EXPECT_EQ(installer.find("install_inventory"), std::string::npos) << "inventory is not chosen";
 }
 
-TEST(CreateTest, TheSameRequestMakesTheSameBytes) {
-    const World world("same");
-    CreateRequest first = world.request("one");
-    CreateRequest second = world.request("two");
+TEST_F(CreateTest, TheSameRequestMakesTheSameBytes) {
+    CreateRequest first = world().request("one");
+    CreateRequest second = world().request("two");
     first.name = "same_game";
     second.name = "same_game";
     ASSERT_TRUE(create(first).has_value());
@@ -111,9 +89,8 @@ TEST(CreateTest, TheSameRequestMakesTheSameBytes) {
     }
 }
 
-TEST(CreateTest, ANonEmptyFolderIsNotOverwritten) {
-    const World world("keep");
-    const CreateRequest request = world.request("mine");
+TEST_F(CreateTest, ANonEmptyFolderIsNotOverwritten) {
+    const CreateRequest request = world().request("mine");
     write_text(request.folder / "notes.txt", "mine");
     const auto created = create(request);
     ASSERT_FALSE(created.has_value());
@@ -121,17 +98,15 @@ TEST(CreateTest, ANonEmptyFolderIsNotOverwritten) {
     EXPECT_FALSE(fs::exists(request.folder / "retreat-project.json"));
 }
 
-TEST(CreateTest, ABadChoiceWritesNothing) {
-    const World world("bad_choice");
-    CreateRequest request = world.request("game_a");
+TEST_F(CreateTest, ABadChoiceWritesNothing) {
+    CreateRequest request = world().request("game_a");
     request.choices = {{"items", "bogus"}};
     EXPECT_FALSE(create(request).has_value());
     EXPECT_FALSE(fs::exists(request.folder));
 }
 
-TEST(UpdateTest, KeepsTheUsersFilesAndAddsAChosenModule) {
-    const World world("update");
-    CreateRequest request = world.request("game_b");
+TEST_F(UpdateTest, KeepsTheUsersFilesAndAddsAChosenModule) {
+    CreateRequest request = world().request("game_b");
     ASSERT_TRUE(create(request).has_value());
     write_text(request.folder / "game/retreat_game_rules/src/my_rules.cpp", "// mine\n");
     request.choices = {{"items", "inventory"}};
@@ -142,9 +117,8 @@ TEST(UpdateTest, KeepsTheUsersFilesAndAddsAChosenModule) {
     EXPECT_NE(installer.find("install_inventory"), std::string::npos);
 }
 
-TEST(UpdateTest, ReportsARemovedModulesCodeAndKeepsIt) {
-    const World world("update_removed");
-    CreateRequest request = world.request("game_e");
+TEST_F(UpdateTest, ReportsARemovedModulesCodeAndKeepsIt) {
+    CreateRequest request = world().request("game_e");
     request.choices = {{"items", "inventory"}};
     ASSERT_TRUE(create(request).has_value());
     const fs::path code = request.folder / "game/retreat_game_rules/optional/inventory/setup.cpp";
@@ -158,9 +132,8 @@ TEST(UpdateTest, ReportsARemovedModulesCodeAndKeepsIt) {
     EXPECT_EQ(read_text(code), "// changed by me\n");
 }
 
-TEST(UpdateTest, GeneratingAgainWithNothingChangedWritesNothing) {
-    const World world("update_same");
-    const CreateRequest request = world.request("game_d");
+TEST_F(UpdateTest, GeneratingAgainWithNothingChangedWritesNothing) {
+    const CreateRequest request = world().request("game_d");
     ASSERT_TRUE(create(request).has_value());
     const auto report = update(request);
     ASSERT_TRUE(report.has_value()) << report.error().message;
@@ -169,9 +142,8 @@ TEST(UpdateTest, GeneratingAgainWithNothingChangedWritesNothing) {
     EXPECT_TRUE(report->added.empty());
 }
 
-TEST(UpdateTest, RefusesToOverwriteAnEditedGeneratedFile) {
-    const World world("update_edit");
-    const CreateRequest request = world.request("game_c");
+TEST_F(UpdateTest, RefusesToOverwriteAnEditedGeneratedFile) {
+    const CreateRequest request = world().request("game_c");
     ASSERT_TRUE(create(request).has_value());
     const fs::path edited = request.folder / "game/retreat_game_modules/src/install_modules.cpp";
     write_text(edited, "// my change\n");
@@ -181,9 +153,8 @@ TEST(UpdateTest, RefusesToOverwriteAnEditedGeneratedFile) {
     EXPECT_EQ(read_text(edited), "// my change\n");
 }
 
-TEST(UpdateTest, ARegularFolderIsNotAForgeProject) {
-    const World world("update_none");
-    const CreateRequest request = world.request("plain");
+TEST_F(UpdateTest, ARegularFolderIsNotAForgeProject) {
+    const CreateRequest request = world().request("plain");
     fs::create_directories(request.folder);
     EXPECT_FALSE(update(request).has_value());
 }

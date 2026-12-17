@@ -1,7 +1,9 @@
 // clang-format off
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
+#include <span>
 #include <chrono>
 #include <optional>
 #include <condition_variable>
@@ -27,6 +29,9 @@ constexpr milliseconds look_every{50};
 constexpr seconds last_output{5};
 // How long ending the job may take.
 constexpr seconds end_limit{10};
+// How often ending the job looks whether every process is gone. Ending takes a few milliseconds; looking every 50 ms
+// (as before 2026-12-17) made every stop and every orphaned child cost at least 50 ms.
+constexpr milliseconds end_look_every{1};
 
 struct HandleCloser {
     using pointer = HANDLE;
@@ -174,15 +179,43 @@ void read_lines(HANDLE pipe, LineQueue& queue) {
     return accounting.ActiveProcesses;
 }
 
-// Ends every process of the job and waits until they are gone.
+// Handles to the processes in the job now (each opened to wait for its end).
+[[nodiscard]] std::vector<Handle> job_processes(HANDLE job) {
+    // The list's header plus room for this many ids; a job with more is still ended, only not waited for one by one.
+    constexpr std::size_t most = 256;
+    std::vector<ULONG_PTR> storage(most + 2);
+    auto* list = reinterpret_cast<JOBOBJECT_BASIC_PROCESS_ID_LIST*>(storage.data());  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): the API's variable-length list in caller storage
+    std::vector<Handle> processes;
+    if (QueryInformationJobObject(job, JobObjectBasicProcessIdList, list,
+                                  static_cast<DWORD>(storage.size() * sizeof(ULONG_PTR)), nullptr) == FALSE) {
+        return processes;
+    }
+    const std::span<const ULONG_PTR> ids(&list->ProcessIdList[0], list->NumberOfProcessIdsInList);
+    for (const ULONG_PTR id : ids) {
+        if (HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(id)); process != nullptr) {
+            processes.emplace_back(process);
+        }
+    }
+    return processes;
+}
+
+// Ends every process of the job and waits until they are gone. The job's count of active processes drops a moment
+// before a process has closed its handles (files, mutexes), so each process is also waited for until it has ended.
 [[nodiscard]] std::expected<void, GeneratorError> end_all(HANDLE job) {
+    const std::vector<Handle> processes = job_processes(job);
     TerminateJobObject(job, 1);
     const auto deadline = std::chrono::steady_clock::now() + end_limit;
+    for (const Handle& process : processes) {
+        const auto left = std::chrono::duration_cast<milliseconds>(deadline - std::chrono::steady_clock::now());
+        if (WaitForSingleObject(process.get(), static_cast<DWORD>(std::max<long long>(left.count(), 0))) != WAIT_OBJECT_0) {
+            return failure("could not end the programs that were started: some are still running after 10 s");
+        }
+    }
     while (active_processes(job) != 0) {
         if (std::chrono::steady_clock::now() > deadline) {
             return failure("could not end the programs that were started: some are still running after 10 s");
         }
-        std::this_thread::sleep_for(look_every);
+        std::this_thread::sleep_for(end_look_every);
     }
     return {};
 }

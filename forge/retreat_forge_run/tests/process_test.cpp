@@ -1,15 +1,14 @@
-// Process control: output, exit codes, and that nothing a run started is left running (fixtures/tree.mjs stands in for
-// a game: it writes heartbeat files from itself and from a child).
+// Process control: output, exit codes, and that nothing a run started is left running. fixtures/tree.cpp stands in for
+// a game: it starts a child and each of the two holds a named mutex, which is gone once the process holding it ended.
 #include "retreat_forge_run/process.hpp"
 
 #include <gtest/gtest.h>
+#include <windows.h>
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
-#include <filesystem>
-#include <fstream>
-#include <thread>
+#include <format>
+#include <string>
 #include <vector>
 
 #include "scratch.hpp"
@@ -19,41 +18,37 @@ namespace {
 
 using forge_run_test::Scratch;
 
-Invocation tree(const Scratch& scratch, const std::string& mode) {
-    Invocation invocation{
-        .program = "node",
-        .arguments = {std::string(RETREAT_FORGE_RUN_FIXTURES) + "/tree.mjs", scratch.path().string()}};
+// The names of one test's kernel objects: unique per test and per test process.
+[[nodiscard]] std::string token_for(const std::string& test) {
+    return std::format("retreat_forge_run_tree_{}_{}", test, GetCurrentProcessId());
+}
+
+Invocation tree(const std::string& token, const std::string& mode) {
+    Invocation invocation{.program = RETREAT_FORGE_RUN_TREE, .arguments = {token}};
     if (!mode.empty()) {
         invocation.arguments.push_back(mode);
     }
     return invocation;
 }
 
-[[nodiscard]] std::uintmax_t size_of(const std::filesystem::path& path) {
-    std::ifstream stream(path, std::ios::binary | std::ios::ate);
-    return stream ? static_cast<std::uintmax_t>(stream.tellg()) : 0;
-}
-
-// The file keeps growing while a program writes to it.
-[[nodiscard]] bool is_still(const std::filesystem::path& path) {
-    const auto before = size_of(path);
-    std::this_thread::sleep_for(std::chrono::milliseconds(600));
-    return size_of(path) == before;
-}
-
-void wait_for_file(const std::filesystem::path& path) {
-    for (int attempt = 0; attempt < 200 && size_of(path) == 0; ++attempt) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+// Some running process still holds the named mutex `<token>_<part>` (tree.cpp holds it until it ends).
+[[nodiscard]] bool held(const std::string& token, const std::string& part) {
+    const std::string name = std::format("Local\\{}_{}", token, part);
+    HANDLE found = OpenMutexA(SYNCHRONIZE, FALSE, name.c_str());
+    if (found == nullptr) {
+        return false;
     }
-    ASSERT_GT(size_of(path), 0U) << path.string();
+    CloseHandle(found);
+    return true;
 }
 
+// Rule: the program's stdout and stderr lines arrive, and its exit code is the ending.
 TEST(RunTree, DeliversOutputAndTheExitCode) {
     const Scratch scratch("run_output");
     std::vector<std::string> lines;
     const std::atomic<bool> stop{false};
-    const auto ending =
-        run_tree(scratch.path(), tree(scratch, "exit"), stop, [&](const std::string& line) { lines.push_back(line); });
+    const auto ending = run_tree(scratch.path(), tree(token_for("output"), "exit"), stop,
+                                 [&](const std::string& line) { lines.push_back(line); });
     ASSERT_TRUE(ending.has_value()) << ending.error().message;
     EXPECT_EQ(ending->kind, Ending::Kind::Exited);
     EXPECT_EQ(ending->code, 3);
@@ -61,29 +56,39 @@ TEST(RunTree, DeliversOutputAndTheExitCode) {
     EXPECT_NE(std::ranges::find(lines, "tree: an error line"), lines.end());
 }
 
+// Rule: `stop` ends the program and the child it started; neither is running when run_tree returns.
 TEST(RunTree, StopEndsTheProgramAndEverythingItStarted) {
     const Scratch scratch("run_stop");
+    const std::string token = token_for("stop");
     std::atomic<bool> stop{false};
-    std::thread stopper([&] {
-        wait_for_file(scratch.path() / "heartbeat_parent.txt");
-        wait_for_file(scratch.path() / "heartbeat_child.txt");
-        stop = true;
+    bool ready = false;
+    // `tree: ready` comes once the child holds its mutex; the program then runs until it is ended.
+    const auto ending = run_tree(scratch.path(), tree(token, ""), stop, [&](const std::string& line) {
+        if (line == "tree: ready") {
+            ready = true;
+            stop = true;
+        }
     });
-    const auto ending = run_tree(scratch.path(), tree(scratch, ""), stop, [](const std::string&) {});
-    stopper.join();
     ASSERT_TRUE(ending.has_value()) << ending.error().message;
+    ASSERT_TRUE(ready);
     EXPECT_EQ(ending->kind, Ending::Kind::Stopped);
-    EXPECT_TRUE(is_still(scratch.path() / "heartbeat_parent.txt"));
-    EXPECT_TRUE(is_still(scratch.path() / "heartbeat_child.txt"));
+    EXPECT_FALSE(held(token, "parent"));
+    EXPECT_FALSE(held(token, "child"));
 }
 
+// Rule: a child the program leaves running when it exits is ended too.
 TEST(RunTree, WhatAProgramLeavesRunningIsEndedWhenItExits) {
     const Scratch scratch("run_orphan");
+    const std::string token = token_for("orphan");
     const std::atomic<bool> stop{false};
-    // `exit` makes the program end at once; its child would run for ever.
-    const auto ending = run_tree(scratch.path(), tree(scratch, "exit"), stop, [](const std::string&) {});
+    bool ready = false;
+    // `exit` makes the program end at once, after its child holds its mutex; the child would run for ever.
+    const auto ending = run_tree(scratch.path(), tree(token, "exit"), stop,
+                                 [&](const std::string& line) { ready = ready || line == "tree: ready"; });
     ASSERT_TRUE(ending.has_value()) << ending.error().message;
-    EXPECT_TRUE(is_still(scratch.path() / "heartbeat_child.txt"));
+    ASSERT_TRUE(ready);
+    EXPECT_EQ(ending->code, 3);
+    EXPECT_FALSE(held(token, "child"));
 }
 
 TEST(RunTree, AProgramThatIsNotThereSaysWhatToDo) {

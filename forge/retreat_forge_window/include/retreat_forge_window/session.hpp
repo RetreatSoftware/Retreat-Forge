@@ -2,15 +2,24 @@
 // window never freezes, and answers with the screen. Thread-safe: `dispatch` may be called from any thread.
 #pragma once
 
+#include <atomic>
+#include <expected>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
+#include "retreat_forge_run/process.hpp"
 #include "retreat_forge_window/view.hpp"
 
 namespace retreat::forge_window {
+
+// Runs one step of a build or game: `forge_run::run_tree`, which tests replace with a stand-in that starts no process.
+using StepRunner = std::function<std::expected<forge_run::Ending, forge_run::GeneratorError>(
+    const std::filesystem::path& folder, const forge_run::Invocation& step, const std::atomic<bool>& stop,
+    const std::function<void(const std::string&)>& on_line)>;
 
 class Session {
 public:
@@ -18,7 +27,9 @@ public:
     // Internal state; defined in session.cpp.
     struct Shared;
 
-    explicit Session(const std::optional<std::filesystem::path>& template_folder = std::nullopt);
+    // `run_step`: what runs each step of a build or game (the real processes unless a test passes a stand-in).
+    explicit Session(const std::optional<std::filesystem::path>& template_folder = std::nullopt,
+                     StepRunner run_step = forge_run::run_tree);
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
     // Ends whatever is running (as `shutdown`) before it goes.

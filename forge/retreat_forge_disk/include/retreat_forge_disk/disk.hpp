@@ -89,6 +89,13 @@ struct Checkouts {  // NOLINT(bugprone-exception-escape): the implicit construct
 // missing and never touches any other file. Refuses, naming them, when the user edited a generated file.
 [[nodiscard]] std::expected<UpdateReport, GeneratorError> update(const CreateRequest& request);
 
+// What the disk side runs instead of a program (git) it would start, for tests that must not wait for git or the
+// network; null, the default, starts the real program. It gets the program and its arguments and returns the output, or
+// the output as the error when the program failed.
+using ProgramStandIn = std::expected<std::string, std::string> (*)(const std::string& program,
+                                                                   const std::vector<std::string>& arguments);
+void set_program_stand_in(ProgramStandIn stand_in);
+
 // `.git` aside, writes `files` into `folder` (new or empty) through a sibling staging folder, so a failure part way
 // leaves no half project.
 [[nodiscard]] std::expected<void, GeneratorError> write_project(const std::filesystem::path& folder,

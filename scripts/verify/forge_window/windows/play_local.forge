@@ -1,4 +1,5 @@
 # Two players on this computer: Stop ends the batch file, the server, both clients and their children.
+# unit-test-skip: eight real processes and `assert.still` (seconds); window part in running_test.cpp `Running.StopEndsTwoPlayersOnThisComputer`, tree ending in retreat_forge_run's RunTree tests
 project.open {work}/tiny_game
 game.play local
 wait.file {work}/tiny_game/heartbeat_server.txt

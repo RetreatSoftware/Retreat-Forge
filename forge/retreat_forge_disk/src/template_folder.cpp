@@ -34,6 +34,25 @@ namespace {
     return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
 }
 
+// `folder` may be inside a git checkout: it or a folder above it has `.git` (a folder, or a file in a worktree), or
+// GIT_DIR names one. Git finds a repository the same way, so where this is false `git rev-parse` could only fail; not
+// starting it saves a process (about 40 ms) per template read.
+[[nodiscard]] bool may_be_in_git(const fs::path& folder) {
+    if (environment_variable("GIT_DIR").has_value()) {
+        return true;
+    }
+    std::error_code error;
+    for (fs::path at = fs::absolute(folder, error); !error && !at.empty(); at = at.parent_path()) {
+        if (fs::exists(at / ".git", error)) {
+            return true;
+        }
+        if (at == at.parent_path()) {
+            break;
+        }
+    }
+    return false;
+}
+
 // Every file of `relative` (a file or a folder) under the template, into `files` by project path.
 [[nodiscard]] std::expected<void, GeneratorError> collect(const fs::path& root, const std::string& relative,
                                                           forge_generator::FileMap& files) {
@@ -116,7 +135,9 @@ std::expected<LoadedTemplate, GeneratorError> read_template(const fs::path& fold
             return std::unexpected(collected.error());
         }
     }
-    if (const auto commit = run_program("git", {"-C", utf8(folder), "rev-parse", "HEAD"}); commit.has_value()) {
+    if (const auto commit = may_be_in_git(folder) ? run_program("git", {"-C", utf8(folder), "rev-parse", "HEAD"})
+                                                  : std::expected<std::string, std::string>(std::unexpected("no git"));
+        commit.has_value()) {
         std::string trimmed = *commit;
         while (!trimmed.empty() && (trimmed.back() == '\n' || trimmed.back() == '\r')) {
             trimmed.pop_back();
