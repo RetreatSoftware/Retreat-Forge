@@ -6,31 +6,7 @@ on:
   push:
   pull_request:
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  # Builder and window logic. The app crate needs Linux system libraries, so it is left out.
-  builder:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: Retreat-Forge
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: Retreat-Forge
-      - name: The template, next to Forge as on a developer's machine
-        uses: actions/checkout@v4
-        with:
-          repository: RetreatSoftware/Retreat-Arena
-          path: Retreat-Arena
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: Retreat-Forge
-      - run: cargo test --workspace --exclude retreat_forge_app --locked
-
   cpp:
     runs-on: windows-2025-vs2026
     env:

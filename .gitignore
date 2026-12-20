@@ -1,10 +1,9 @@
 /target
 CLAUDE.local.md
-# The window screen: installed packages, build output, Tauri generated schemas.
-node_modules/
-/crates/retreat_forge_app/ui/dist/
-/crates/retreat_forge_app/gen/
 
-# C++ (the migration): build folders and per-user CMake presets.
+# The window's page: installed packages (forge/retreat_forge_app/ui).
+node_modules/
+
+# C++ build folders and per-user CMake presets.
 /forge/build/
 CMakeUserPresets.json

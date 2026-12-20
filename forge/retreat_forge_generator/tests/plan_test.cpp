@@ -4,6 +4,7 @@
 // modules_that_do_not_fit_the_engine_are_explained, a_template_that_disagrees_with_its_description_writes_nothing.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -79,6 +80,25 @@ TEST(ProjectPlan, every_selection_has_only_its_modules_and_the_same_files_every_
                                  "CLAUDE.md",
                                  "retreat-project.json"}) {
             EXPECT_TRUE(plan.files.contains(path)) << path;
+        }
+    }
+}
+
+// Cutover (task X1b, 2026-12-20): a generated game is C++ only. No Cargo files, no Rust sources or toolchain files, and
+// no generated text that sends the reader to Cargo or Rust.
+TEST(ProjectPlan, a_generated_game_has_no_rust_files_and_no_cargo_launchers) {
+    for (const auto& choices : every_selection()) {
+        const ProjectPlan plan = planned(choices);
+        for (const auto& [path, text] : plan.files) {
+            for (const char* banned : {"Cargo.toml", "Cargo.lock", "rust-toolchain", ".cargo/"}) {
+                EXPECT_FALSE(contains(path, banned)) << path;
+            }
+            EXPECT_FALSE(path.ends_with(".rs")) << path;
+            if (std::ranges::find(plan.generated, path) != plan.generated.end()) {
+                for (const char* banned : {"cargo ", "rustup", "rustc", "Cargo.toml"}) {
+                    EXPECT_FALSE(contains(text, banned)) << path << " mentions " << banned;
+                }
+            }
         }
     }
 }

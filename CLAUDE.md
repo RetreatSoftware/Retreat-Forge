@@ -8,12 +8,11 @@ The root `../CLAUDE.md` also applies here. This file may narrow its scope (see "
 
 ## Status
 
-Early stage. The only code is the command-line builder (`crates/retreat_forge`, docs in `docs/builder.md`),
-requested by the user on 2026-11-27 for roadmap step 3. The window (Tauri; select, build, play) was
-requested the same day for roadmap step 4: plan in `FORGE_UI_PLAN.md` of the `Retreat` repository. No
-installer or bundled toolchain yet. Packaging a game for players (`forge package`, the window's
-Package button, `scripts/check_package.mjs`) was requested on 2026-11-27: plan in `PACKAGE_PLAN.md`
-of the `Retreat` repository. Do not implement anything beyond what is explicitly requested.
+Early stage, C++ only since the cutover (2026-12-20; the Rust builder and window were removed, task X1b). The code is the
+`forge/` CMake project: the generator, the command-line builder (docs in `docs/builder.md`), the window (select, build,
+play, package; `docs/window.md`) and the process control under them. No installer or bundled toolchain yet. Plans live in
+the `Retreat` repository: `FORGE_UI_PLAN.md` (window), `PACKAGE_PLAN.md` (packaging). Do not implement anything beyond
+what is explicitly requested.
 
 ## Ecosystem context
 
@@ -21,11 +20,11 @@ Sibling repositories (cloned next to this one under `Retreat/`): `Retreat-CoreSD
 
 ## Decided direction
 
-- **Desktop application** in Tauri (decided 2026-11-27; Rust backend, TypeScript UI). Distributed through GitHub Releases as installers for Windows, macOS, and Linux. Cloning the repository is for contributors.
-- **Bundles the Rust toolchain**, so developers install nothing else.
+- **Desktop application**: a C++ program with a Microsoft Edge WebView2 window and a TypeScript page (decided 2026-12-15, replacing Tauri; "C++ generator" below). Windows only for now. Cloning the repository is for contributors; installers through GitHub Releases are open ("Open decisions").
+- **Should bundle the C++ toolchain** (compiler, CMake, vcpkg, Emscripten; pinned by CoreSDK), so developers install nothing else. Not built yet: today the build tools are installed by hand.
 - **Installer and launcher role (similar to Unreal's launcher):** Forge installs engine and module versions once into a central location on the developer's machine, with readable source, and updates them independently of Forge itself.
 - **Projects are small and reference installed versions.** A project contains the developer's own game code and data, a project file naming the engine version and selected modules, and an AI context file. Developers choose where the project lives. Projects must not contain copies of the engine or modules by default.
-- **Module resolution:** Forge reads each module's manifest (capabilities, dependencies, conflicts, configuration), validates the selection, and explains incompatibilities in plain language. Cargo only compiles; it is not the plugin system.
+- **Module resolution:** Forge reads each module's manifest (capabilities, dependencies, conflicts, configuration), validates the selection, and explains incompatibilities in plain language. CMake only compiles; it is not the plugin system.
 - **Build:** selecting features and clicking Build must produce a playable game, not an empty skeleton. Native (server) and WASM (client) targets are both built.
 - **AI customization** happens after the first Build, at the lightest level that fits: (1) the game's own code and data; (2) a project-local override of a module, clearly marked in the project file; (3) a named custom engine version. Levels 2 and 3 are exceptions, and the agent explains what the developer now owns.
 - **Safeguards for AI changes:** every change is a checkpoint (git commit), is validated by compiling and a smoke run before being accepted, and must not touch currency, balances, or ownership validation.
@@ -35,7 +34,7 @@ Sibling repositories (cloned next to this one under `Retreat/`): `Retreat-CoreSD
 - Where the AI agent runs: inside Forge or in the developer's own coding tool pointed at the project.
 - Whether the agent may create module overrides without asking (current leaning: ask first).
 - Build latency strategy (warm caches, prebuilt artifacts) and signing/notarization of installers.
-- Release process and distribution of engine and module versions (crates.io, private registry, or git).
+- Release process and distribution of engine and module versions (today: git checkouts at pins).
 
 ## Working rules
 
@@ -43,11 +42,11 @@ Sibling repositories (cloned next to this one under `Retreat/`): `Retreat-CoreSD
 - Do not modify sibling repositories from this one without being asked.
 - Write documentation and code comments in English.
 
-## C++ generator (the migration; task F1, decided 2026-12-15)
+## C++ generator (decided 2026-12-15, tasks F1 and F2)
 
-The Rust builder (`crates/retreat_forge`) is frozen until cutover. Its C++ port lives in `forge/` (CMake project, presets,
-pins and shim like the other C++ repositories; `node scripts/cpp/cpp.mjs build|test <preset>`). Task F2 (2026-12-15) added
-the window, process control, `build`/`run`/`package` and the LAN tools. No lock file (C++ has no `Cargo.lock`).
+The whole program is the C++ `forge/` folder (CMake project, presets, pins and shim like the other C++ repositories;
+`node scripts/cpp/cpp.mjs build|test <preset>`). It replaced the Rust builder and Tauri window at cutover (2026-12-20); the
+Rust builder's tests are listed in each C++ test file that replaced them. No lock file.
 
 Libraries (namespace `retreat::forge_<part>`):
 
@@ -64,7 +63,7 @@ Libraries (namespace `retreat::forge_<part>`):
 - `retreat_forge_run` (native, Windows): what `build`/`run`/`package` start, and running it in a job object, so that
   everything Forge started ends with it (stop, failure, window closed or process killed). git runs the same way, without a
   console window.
-- `retreat_forge_window` (native): the window's state, commands and screen (same command ids and JSON as the Rust window),
+- `retreat_forge_window` (native): the window's state, commands and screen (the command ids and JSON the page reads),
   command scripts.
 - `retreat_forge_app`: the window (`retreat_forge_app.exe`; page in `ui/`, compiled by `tools/build_ui.mjs` into `ui/`
   beside it). `retreat_forge_script`: the same session without a window (`--serve`, `--work <folder> <script>...`).
@@ -74,8 +73,7 @@ Libraries (namespace `retreat::forge_<part>`):
 `vcpkg_ports/webview2`: the upstream port's static loader is MSVC-built, which CoreSDK's compiler check refuses, so the
 overlay takes the loader DLL from the same package. zserge `webview` was refused (broken for 0.12).
 
-Programs get Forge's own environment unchanged: the Rust window's removal of `CARGO*`, `RUSTUP_TOOLCHAIN` and
-`BEVY_ASSET_ROOT` is left out on purpose (no project script runs Cargo).
+Programs get Forge's own environment unchanged.
 
 **What a project must ship for Play and Package** (the Arena template, task A1): `scripts/game.mjs` (generated; play alone),
 `play-local.bat` (`-Port`), `play-lan.bat` (`-Port -WebPort -LanAddress`), `scripts/package.mjs` (`--out`). `play.bat` is the
@@ -85,14 +83,14 @@ generated launcher of the alone mode, so the server scripts have their own names
 the real page in a browser, with pictures in `target/snapshots/forge_window/`) and `--app` (drives the real window; closes and
 kills it during a build and sees that nothing goes on). Run both after a change to the window or to process control.
 
-**Template** = a folder with `template.json` (`modules`, `copy`, `options`, `optional_modules`, `scripts`; Rust's format plus
-`copy` and, per optional module, a project-root `directory`, `requires`, and optional `setup`/`setup_header` called from the
-generated `optional_glue`) and `game/{coresdk,engine,modules}.pin`. A template is a generated project with every optional
+**Template** = a folder with `template.json` (`modules`, `copy`, `options`, `optional_modules`, `scripts`; per optional module a
+project-root `directory`, `requires`, and optional `setup`/`setup_header` called from the generated `optional_glue`) and `game/{coresdk,engine,modules}.pin`. A template is a generated project with every optional
 module chosen. The proof template is `forge/templates/arena_modules/`; the Arena template (task A1) follows the same shape.
 
-A template whose repository still holds the Rust game (the Arena) shares `template.json` and scripts with it: an
-optional module's `cpp_directory` is used instead of `directory`, and `scripts.cpp_prefix` makes the project take only
-the scripts, `<prefix><name>` replacing `<name>`.
+A template may still carry the compatibility keys of the Rust era: an optional module's `cpp_directory` is used instead of
+`directory`, and `scripts.cpp_prefix` makes the project take only the scripts, `<prefix><name>` replacing `<name>`.
+A template with `leave_out_a_module` (the Rust format) is refused. Retreat-Arena's `template.json` still uses both keys
+until its own cutover cleanup; then they can be removed from the generator.
 
 **Project layout** (what A1 and the Dungeon-Crawler tasks follow). The project root holds `retreat-project.json`, `README.md`,
 `CLAUDE.md`, `.gitattributes`, `.clang-format`, `.clang-tidy`, `assets/`, `scripts/` and `game/` (the C++ folder: `CMakeLists.txt`,
@@ -106,7 +104,7 @@ resources, call `retreat::game_rules::configure_optional_modules(app)` (which ma
 
 **Who owns a file.** Forge owns the files listed under `generated` in `retreat-project.json` (build files, scripts, module
 installer, tool configs, the engine's `vcpkg.json` renamed to the game); each has a `fnv1a64` fingerprint. Everything else comes
-from the template once and is the project's. `create` refuses a non-empty folder (as the Rust builder does). `update` generates
+from the template once and is the project's. `create` refuses a non-empty folder. `update` generates
 again over a project: it rewrites the generated files, deletes generated files that no longer exist, adds missing template
 files, never touches the project's own files, and refuses (naming the files) when a generated file was edited.
 
@@ -119,7 +117,8 @@ then Retreat-Modules' `modules/engine.pin`, then the template's pins. The module
 **Conventions the generator relies on.** The template's `retreat_game_rules/CMakeLists.txt` finds its sources by glob (`src/*.cpp`, `optional/*/*.cpp`), so an optional module's folder that Forge leaves out drops out of the build. Forge's own C++ files start with `// clang-format off` (the project's `format-check` must not ask to change a fingerprinted file). Every verify script ends with `quit` (a headless run without it never exits; `scripts/game.mjs` kills it after 300 s). `update` takes the pins from the project, not the template (a template bump is the project's decision), and refuses a file Forge now generates where the project has its own.
 After a module is removed, `update` keeps the game's own code for it and names it (`UpdateReport::left`); the build still compiles that folder, so the user moves or deletes it. A name that gives an invalid vcpkg name (`a__b`, trailing `_`, reserved names) is refused.
 Proof (2026-12-15): `retreat_forge create` of `forge/templates/arena_modules/` (arena, health, player_spawn, character_movement, third_person_camera) builds natively and for the web, and `node scripts/game.mjs check --web` passes: `game.assert_modules` in the resolver's order, then a solo player on the graybox arena; pictures `modules_loaded` and `proof_start` natively and in WebGPU and WebGL2.
-The check list (`scripts/verify/all.mjs`) has no Rust `test` gate since F1: the Rust tests need the Rust-era sibling checkouts of Retreat-Arena and Retreat-Modules and fail on today's repositories (the frozen Rust manifest parser refuses `conflicts`); `fmt` and `clippy` remain as tools run by name. A check runs only the automated tests (the user's rule, 2026-12-17; root `CLAUDE.md`, "When to run which checks").
+The check list (`scripts/verify/all.mjs`) holds only the C++ gates. A check runs only the automated tests (the user's rule, 2026-12-17; root `CLAUDE.md`, "When to run which checks").
+**A generated game is C++ only** (cutover, task X1b): no Cargo files, no Rust sources, no generated text that mentions Cargo or Rustup; the plan test `a_generated_game_has_no_rust_files_and_no_cargo_launchers` proves it for every selection.
 
 - **Launchers and packaging** (task A1, 2026-12-15): every project gets `play-local.bat` (-Port, -ClientCount, default 2),
   `play-lan.bat` (-Port, -WebPort, -LanAddress) and `scripts/package.mjs` (--out), beside `play.bat`; the logic is

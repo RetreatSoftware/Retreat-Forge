@@ -1,90 +1,55 @@
-# The builder (build pipeline steps B2 and B3)
+# The builder (command line)
 
-`crates/retreat_forge`: a library and the `forge` command line. It turns the arena template and a
-choice per option into a standalone game project. Plan: `BUILD_PIPELINE_PLAN.md` in the `Retreat`
-repository. Not here: a bundled toolchain, installed engine versions, installers, adding modules to
-an existing project. The desktop window on top of it: [window.md](window.md).
+`forge/retreat_forge_generator` (pure rules), `forge/retreat_forge_disk` (files and git), `forge/retreat_forge_run`
+(build and play processes) and `forge/retreat_forge_cli` (the `retreat_forge` program). It turns a game template and a
+choice per option into a standalone C++ game project. Not here: a bundled toolchain, installed engine versions,
+installers, adding modules to an existing project. The desktop window on top of it: [window.md](window.md).
+Decisions and what a project must ship: `CLAUDE.md`, "C++ generator".
 
 ## Commands (PowerShell, from this folder)
 
+Build the program once; the commands below then use it as `$forge`:
+
 ```powershell
-cargo run -- options
+node scripts/cpp/cpp.mjs build native-debug
 ```
 
 ```powershell
-cargo run -- create ..\..\my_game --set rockets=off --set items=inventory
+$forge = "forge/build/native-debug/retreat_forge_cli/retreat_forge.exe"
+& $forge options
+& $forge create ..\..\my_game --set rockets=off --set items=inventory
+& $forge build ..\..\my_game --web
+& $forge run ..\..\my_game
+& $forge package ..\..\my_game
 ```
 
-```powershell
-cargo run -- build ..\..\my_game --web
-```
-
-```powershell
-cargo run -- run ..\..\my_game
-```
-
-`run` plays alone (game arguments after `--`, e.g. `-- --headless --commands <script>`);
-`run <folder> --local [--port n]` starts a server and two windows;
+`run` plays alone (game arguments after `--`); `run <folder> --local [--port n]` starts a server and two windows;
 `run <folder> --lan [--port n] [--web-port n] [--lan-address a]` serves browsers on the local network.
-
-```powershell
-cargo run -- package ..\..\my_game
-```
-
-`package <folder> [--out <folder>]` makes the game for players (package plan P2, `PACKAGE_PLAN.md`
-in the `Retreat` repository): one folder, `dist` in the project unless `--out` says otherwise, that
-runs on another Windows PC without Rust or Node. It only starts the project's own
-`scripts/package.mjs` (`package_invocation`), which lists missing tools (`wasm-opt` among them) with
-their install commands before building. Windows only.
+`package <folder> [--out <folder>]` makes the game for players: one folder, `dist` in the project unless `--out` says
+otherwise, that runs on another Windows PC without Node. It only starts the project's own `scripts/package.mjs`.
+`update <folder>` generates again over a project (rewrites Forge's files, never the project's own).
 
 ## Decisions
 
-- **Template:** Retreat-Arena, taken from `--template`, else `RETREAT_TEMPLATE`, else the folder
-  next to this repository. Its working files are used; `retreat-project.json` records its commit.
-- **What is copied:** `.gitignore`, `Cargo.toml`, `Cargo.lock`, `play*.bat`, `assets/`, `src/`,
-  `scripts/` without `scripts/combinations/` (`project.rs`, `COPIED`). Modules are left out exactly as
-  `template.json` says; verify scripts the selection cannot run are dropped, and a script folder left
-  without scripts goes entirely.
-- **Name:** the folder's name or `--name`; it replaces the template's package name and window title in
-  every text file.
-- **Pins:** the project's `Cargo.lock` is the template's without the left-out packages, so
-  `cargo build --locked` uses the template's engine and module commits. `Cargo.toml` has no `rev`:
-  pinning there would give the game and the modules two different copies of `retreat_engine_api`.
-- **Checks before writing:** the choices and what they require; then every module of the game with
-  `retreat_manifest` and `retreat_resolver`, read at the pinned commits through `cargo metadata`.
-  All files are prepared in memory, written beside the folder and renamed into place. A folder with
-  anything in it is never touched.
+- **Template:** `--template`, else `RETREAT_TEMPLATE`, else the Retreat-Arena folder next to this repository.
+  `retreat-project.json` records its commit.
+- **A generated game is C++ only:** no Cargo files, no Rust sources (the plan test
+  `a_generated_game_has_no_rust_files_and_no_cargo_launchers` proves it).
+- **Name:** the folder's name or `--name`; it is the game's package, executable and window title.
+- **Checks before writing:** the choices and what they require; then every module of the game with `retreat_manifest`
+  and `retreat_resolver`, read from the pinned Retreat-Modules checkout. All files are prepared in memory, written
+  beside the folder and renamed into place. A folder with anything in it is never touched.
 - **Same selection, same files:** from the same template state.
-- **Running:** `--local` and `--lan` only start the project's own `play.bat` and `play-lan.bat`
-  (Windows only), so a project works the same without Forge (`play.rs`).
+- **Running:** `--local` and `--lan` only start the project's own `play-local.bat` and `play-lan.bat` (Windows), so a
+  project works the same without Forge.
 
 ## Verify a change
 
-`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (needs the template;
-CI checks it out and compiles no game.
-
-A change to what projects contain, or to the template, also needs every selection created, built and
-played (long; run it in the background, then open the pictures in `target/snapshots/<selection>/`):
-
-```powershell
-node scripts/check_selections.mjs
-```
-
-All selections share `target/selections/`. Name some to check only those.
-
-A change to packaging (here, in the template's `scripts/package.mjs` or the engine's web build or
-server) also needs the package check (Windows; two release builds, about 40 minutes the first time,
-in `target/package-check/`). It creates a game, packages it, copies the package to a folder with a
-space in its path, deletes the project, starts the copy's `start-server.bat` without Rust or Node on
-its PATH and has a headless browser join and walk; it asserts the contents, the sizes against
-budgets and the compressed serving. Open `target/snapshots/web/package_*.png`. Its builds take about
-5 GB: delete `target/package-check/` afterwards when `target/` passes 10 GB.
-
-```powershell
-node scripts/check_package.mjs
-```
+`node scripts/verify/all.mjs --fast` (the C++ tests the change can reach). A change to what projects contain, or to the
+template, is proven by the generator and disk tests (every selection of the fixture template, fake checkouts). The
+real thing (a created game built, played and packaged) is a tool to run by hand: create a game from
+`forge/templates/arena_modules/`, then `node scripts/game.mjs check --web` and `node scripts/package.mjs` in it.
 
 ## Known limits
 
-- The template's own comments that mention `template.json` stay in a project's sources.
-- Building needs Rust (and Node for scripts and the browser version) installed.
+- Building needs Node (and, for the browser version, the tools the window names).
