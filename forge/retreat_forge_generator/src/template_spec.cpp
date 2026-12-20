@@ -122,10 +122,7 @@ void read_optional_modules(Reader& reader, const Json& root, TemplateSpec& spec)
         const std::string where = std::format("optional_modules[{}]", module_index++);
         OptionalModuleSpec read_module;
         read_module.id = reader.text(*module, "id", where);
-        // `cpp_directory` is for a template whose `directory` another builder reads (the Rust one, until cutover).
-        read_module.directory = module->is_object() && module->contains("cpp_directory")
-                                    ? reader.text(*module, "cpp_directory", where)
-                                    : reader.text(*module, "directory", where);
+        read_module.directory = reader.text(*module, "directory", where);
         read_module.requires_modules = reader.texts(*module, "requires", where);
         read_module.setup_function = reader.optional_text(*module, "setup", where);
         read_module.setup_header = reader.optional_text(*module, "setup_header", where);

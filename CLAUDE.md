@@ -87,10 +87,11 @@ kills it during a build and sees that nothing goes on). Run both after a change 
 project-root `directory`, `requires`, and optional `setup`/`setup_header` called from the generated `optional_glue`) and `game/{coresdk,engine,modules}.pin`. A template is a generated project with every optional
 module chosen. The proof template is `forge/templates/arena_modules/`; the Arena template (task A1) follows the same shape.
 
-A template may still carry the compatibility keys of the Rust era: an optional module's `cpp_directory` is used instead of
-`directory`, and `scripts.cpp_prefix` makes the project take only the scripts, `<prefix><name>` replacing `<name>`.
-A template with `leave_out_a_module` (the Rust format) is refused. Retreat-Arena's `template.json` still uses both keys
-until its own cutover cleanup; then they can be removed from the generator.
+`scripts.cpp_prefix` (optional; the name is historical, it is not a Rust key) makes the project take only the `.cmds` scripts,
+`<prefix><name>` replacing `<name>`: Retreat-Arena uses it for `cpp_walk.cmds` (its own `state.hash`) and `cpp_simulation/`, and
+keeps `all.mjs`, `cpp_lists.mjs` and `cpp_net_arena/` out of generated games. An optional module's `directory` is the only
+key for its path (`cpp_directory`, the Rust-era override, was removed 2026-12-20, task X2). A template with `leave_out_a_module`
+(the Rust format) is refused.
 
 **Project layout** (what A1 and the Dungeon-Crawler tasks follow). The project root holds `retreat-project.json`, `README.md`,
 `CLAUDE.md`, `.gitattributes`, `.clang-format`, `.clang-tidy`, `assets/`, `scripts/` and `game/` (the C++ folder: `CMakeLists.txt`,

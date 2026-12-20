@@ -47,10 +47,10 @@ TEST(TemplateSpec, a_wrong_type_names_the_key) {
         << spec.error().message;
 }
 
-TEST(TemplateSpec, cpp_directory_wins_over_the_directory_another_builder_reads) {
+TEST(TemplateSpec, the_directory_of_an_optional_module_and_the_script_variant_prefix_are_read) {
     const auto spec = parse_template_spec(
         R"({"template": "t", "modules": [], "copy": [], "options": [],
-            "optional_modules": [{"id": "loot", "directory": "src/loot", "cpp_directory": "game/loot", "requires": []}],
+            "optional_modules": [{"id": "loot", "directory": "game/loot", "requires": []}],
             "scripts": {"directory": "s", "needs_header": "n", "without_header": "w", "cpp_prefix": "cpp_"}})",
         "template.json");
     ASSERT_TRUE(spec.has_value()) << spec.error().message;
