@@ -4,7 +4,7 @@
 // `scripts/checks/run_checks.mjs`; gate fields: `scripts/checks/gate_list.mjs`.
 //
 //   node scripts/verify/all.mjs                           finished-task check
-//   node scripts/verify/all.mjs --fast                     formats and the tests of what changed
+//   node scripts/verify/all.mjs --fast                     the tests of what changed
 //   node scripts/verify/all.mjs --list                     the plan
 //
 // The C++ gates use `scripts/cpp/cpp.mjs` (the shim of CoreSDK's tool) building in `forge/build/`. Check logs land in
